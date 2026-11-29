@@ -734,3 +734,96 @@ describe("20 casos de T-024", () => {
     expect(leerLocal(local, T0).configura?.pedido).toBeNull();
   });
 });
+
+// ---------- M54 · Kits «Yo Llevo la Tarta en Casa» (tartas elegidas de cada kit) ----------
+
+const kitsFirma = (sel: number[][]) =>
+  JSON.stringify({ items: [{ tipo: "campana", campana: "diciembre-2026", cantidad: sel.length, selecciones: sel }], email: EMAIL });
+
+describe("M54 · tartas elegidas de cada kit", () => {
+  test("se guardan en localStorage sin datos personales y vuelven igual", () => {
+    const s = new Memoria();
+    guardarDiciembre(s, { cantidad: 2, selecciones: [[17, 18, 19, 20], [22, 22]] }, T0);
+    const texto = s.getItem(CLAVE_LOCAL)!;
+    expect(JSON.parse(texto).diciembre.selecciones).toEqual([[17, 18, 19, 20], [22, 22]]);
+    expect(texto).not.toContain("@");
+    expect(leerLocal(s, T0 + H).diciembre?.selecciones).toEqual([[17, 18, 19, 20], [22, 22]]);
+  });
+
+  test("datos de antes de la M54 (solo cantidad) se siguen leyendo, sin selecciones", () => {
+    const s = new Memoria();
+    s.setItem(CLAVE_LOCAL, JSON.stringify({ v: 1, configura: null, diciembre: { creado: T0, cantidad: 2, pedido: null } }));
+    const d = leerLocal(s, T0).diciembre;
+    expect(d?.cantidad).toBe(2);
+    expect(d?.selecciones).toBeNull();
+  });
+
+  test("selecciones no fiables se descartan sin perder la cantidad ni el pedido", () => {
+    const s = new Memoria();
+    for (const mala of ["x", [], [["17"]], [[17, -1]], [[1.5]], Array.from({ length: 31 }, () => [17]), [Array(11).fill(17)], [{ a: 1 }]]) {
+      s.setItem(CLAVE_LOCAL, JSON.stringify({ v: 1, configura: null, diciembre: { creado: T0, cantidad: 1, selecciones: mala, pedido: { id: 8 } } }));
+      const d = leerLocal(s, T0).diciembre;
+      expect(d?.selecciones).toBeNull();
+      expect(d?.cantidad).toBe(1);
+      expect(d?.pedido?.id).toBe(8);
+    }
+  });
+
+  test("al dejar de comprar (cantidad null) no queda nada; tampoco la elección", () => {
+    const s = new Memoria();
+    guardarDiciembre(s, { cantidad: 1, selecciones: [[17]] }, T0);
+    guardarDiciembre(s, { cantidad: null, selecciones: null }, T0);
+    expect(s.getItem(CLAVE_LOCAL)).toBeNull();
+  });
+
+  test("caduca a las 24 h con el resto", () => {
+    const s = new Memoria();
+    guardarDiciembre(s, { cantidad: 1, selecciones: [[17, 18, 19, 20]] }, T0);
+    expect(leerLocal(s, T0 + TTL_MS).diciembre).toBeNull();
+  });
+
+  test("vuelta de Redsys: las tartas elegidas y el pedido vuelven; mismo pedido, ningún kit más", async () => {
+    const srv = new Servidor();
+    const local = new Memoria();
+    const sel = [[17, 18, 19, 20], [21, 22, 17, 17]];
+    guardarDiciembre(local, { cantidad: 2, selecciones: sel }, T0);
+    const r1 = await pagarAhora(srv, local, "diciembre", kitsFirma(sel), EMAIL);
+    if (r1.tipo !== "pagar") throw new Error();
+    srv.rechazar(r1.pedidoId);
+    // «Atrás» o recarga: lo local se lee de nuevo
+    const d = leerLocal(local, T0 + 5 * 60_000).diciembre;
+    expect(d?.selecciones).toEqual(sel);
+    expect(d?.pedido?.id).toBe(r1.pedidoId);
+    const r2 = await pagarAhora(srv, local, "diciembre", kitsFirma(sel), EMAIL);
+    expect(r2).toEqual({ tipo: "pagar", pedidoId: r1.pedidoId });
+    expect(srv.creados).toBe(1);
+  });
+
+  test("si el cliente cambia una tarta después de volver, se crea otro pedido (el anterior caduca, M48)", async () => {
+    const srv = new Servidor();
+    const local = new Memoria();
+    const sel = [[17, 18, 19, 20]];
+    guardarDiciembre(local, { cantidad: 1, selecciones: sel }, T0);
+    const r1 = await pagarAhora(srv, local, "diciembre", kitsFirma(sel), EMAIL);
+    if (r1.tipo !== "pagar") throw new Error();
+    srv.rechazar(r1.pedidoId);
+    const otra = [[17, 18, 19, 21]];
+    guardarDiciembre(local, { selecciones: otra }, T0);
+    const r2 = await pagarAhora(srv, local, "diciembre", kitsFirma(otra), EMAIL);
+    if (r2.tipo !== "pagar") throw new Error();
+    expect(r2.pedidoId).not.toBe(r1.pedidoId);
+    expect(srv.creados).toBe(2);
+  });
+
+  test("pagado: se borran la elección y el pedido", async () => {
+    const srv = new Servidor();
+    const local = new Memoria();
+    const sel = [[17, 18, 19, 20]];
+    guardarDiciembre(local, { cantidad: 1, selecciones: sel }, T0);
+    const r = await pagarAhora(srv, local, "diciembre", kitsFirma(sel), EMAIL);
+    if (r.tipo !== "pagar") throw new Error();
+    srv.autorizar(r.pedidoId);
+    expect(await vueltaAPago(srv, local, new Memoria(), r.pedidoId, EMAIL)).toBe("pagado");
+    expect(leerLocal(local, T0).diciembre).toBeNull();
+  });
+});

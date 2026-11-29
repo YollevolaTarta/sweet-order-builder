@@ -7,8 +7,9 @@
 // base, manda la base.
 //
 // Dos almacenes:
-//   localStorage   «yllt_checkout_v1»        sin datos personales (cesta, entrega, franja, cantidad y
-//                                            número interno del pedido creado). Caduca a las 24 h.
+//   localStorage   «yllt_checkout_v1»        sin datos personales (cesta, entrega, franja, cantidad, tartas
+//                                            elegidas de cada kit de la campaña y número interno del
+//                                            pedido creado). Caduca a las 24 h.
 //   sessionStorage «yllt_checkout_datos_v1»  datos personales del formulario y la huella del pedido
 //                                            (derivada de esos datos), solo en esta pestaña.
 //                                            Caduca a las 24 h o al cerrar la pestaña.
@@ -29,6 +30,8 @@ export const CLAVE_DATOS = "yllt_checkout_datos_v1";
 export const TTL_MS = 24 * 60 * 60 * 1000;
 const MARGEN_RELOJ_MS = 5 * 60 * 1000; // una fecha «del futuro» mayor que esto se trata como corrupta
 const MAX_ITEMS = 50;
+const MAX_KITS = 30; // kits de la campaña (M54); el cupo real lo da el servidor
+const MAX_TARTAS_KIT = 10; // solo validación local; el servidor exige exactamente tartas_por_kit
 
 export type Origen = "configura" | "diciembre";
 export type Entrega = "recoger" | "envio";
@@ -50,6 +53,8 @@ export type SeccionConfigura = {
 export type SeccionDiciembre = {
   creado: number;
   cantidad: number | null;
+  /** M54: receta_id de las tartas elegidas en cada kit (puede estar a medias). Sin datos personales. */
+  selecciones: number[][] | null;
   pedido: PedidoLocal | null;
 };
 
@@ -173,12 +178,22 @@ function leerConfigura(v: unknown, ahora: number): SeccionConfigura | null {
   return { creado: v["creado"], cesta, entrega, franja, paso, pedido };
 }
 
+function leerSelecciones(v: unknown): number[][] | null {
+  if (!Array.isArray(v) || v.length === 0 || v.length > MAX_KITS) return null;
+  const ok = v.every(
+    (k) => Array.isArray(k) && k.length <= MAX_TARTAS_KIT && k.every((id) => esEntero(id, 1, Number.MAX_SAFE_INTEGER)),
+  );
+  return ok ? (v as number[][]).map((k) => [...k]) : null;
+}
+
 function leerDiciembre(v: unknown, ahora: number): SeccionDiciembre | null {
   if (!esObj(v) || !vigente(v["creado"], ahora)) return null;
   const cantidad = esEntero(v["cantidad"], 1, 100) ? v["cantidad"] : null;
   const pedido = leerPedido(v["pedido"]);
   if (cantidad === null && !pedido) return null;
-  return { creado: v["creado"], cantidad, pedido };
+  // Sin cantidad no hay elección que recuperar. Datos de antes de la M54 (sin selecciones) → null.
+  const selecciones = cantidad === null ? null : leerSelecciones(v["selecciones"]);
+  return { creado: v["creado"], cantidad, selecciones, pedido };
 }
 
 const VACIO: EstadoLocal = { v: 1, configura: null, diciembre: null };
@@ -222,7 +237,7 @@ export function guardarConfigura(s: Almacen | null, cambios: CambiosConfigura, a
 
 export function guardarDiciembre(s: Almacen | null, cambios: CambiosDiciembre, ahora: number): void {
   const e = leerLocal(s, ahora);
-  const previa: SeccionDiciembre = e.diciembre ?? { creado: ahora, cantidad: null, pedido: null };
+  const previa: SeccionDiciembre = e.diciembre ?? { creado: ahora, cantidad: null, selecciones: null, pedido: null };
   const nueva: SeccionDiciembre = { ...previa, ...cambios };
   escribirLocal(s, { ...e, diciembre: nueva.cantidad === null && !nueva.pedido ? null : nueva });
 }
@@ -233,7 +248,7 @@ export function olvidarPedido(s: Almacen | null, origen: Origen, ahora: number):
   else guardarDiciembre(s, { pedido: null }, ahora);
 }
 
-/** Borra todo lo de un origen (cesta, entrega, franja, cantidad y pedido). */
+/** Borra todo lo de un origen (cesta, entrega, franja, cantidad, kits y pedido). */
 export function borrarSeccion(s: Almacen | null, origen: Origen, ahora: number): void {
   const e = leerLocal(s, ahora);
   escribirLocal(s, { ...e, [origen]: null });

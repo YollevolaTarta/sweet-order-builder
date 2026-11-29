@@ -174,13 +174,17 @@ export function mensajeError(r: RespuestaError): string {
     case "condiciones_version_no_vigente":
       return "Las condiciones se han actualizado.";
     case "campana_agotada":
-      return num(r.disponibles) > 0 ? `Solo quedan ${num(r.disponibles)} packs.` : "Se han agotado los packs.";
+      return num(r.disponibles) > 0
+        ? `Solo ${num(r.disponibles) === 1 ? "queda 1 kit" : `quedan ${num(r.disponibles)} kits`}.`
+        : "Se han agotado los kits.";
     case "campana_cerrada":
       return "La venta de la campaña ha terminado.";
     case "campana_no_disponible":
       return "Campaña no disponible.";
     case "cantidad_no_valida":
-      return "Elige cuántos packs quieres.";
+      return "Elige cuántos kits quieres.";
+    case "seleccion_no_valida":
+      return "Cada kit lleva 4 tartas. Revisa tu elección.";
     case "campana_solo_envio":
     case "campana_no_combinable":
       return GENERICO;
@@ -231,6 +235,7 @@ export type CampanaTarta = {
 export type Campana = {
   codigo: string; nombre: string;
   precio_pack: number; envio: number; packs_por_envio: number; total_un_pack: number;
+  tartas_por_kit: number; // M54: tartas a elegir en cada kit
   fecha_envio: string; plazo_cancelacion: string; venta_hasta: string;
   venta_abierta: boolean; disponibles: number; agotado: boolean; se_puede_comprar: boolean;
   alergenos_completos: boolean; alergenos_pendientes: string[];
@@ -248,6 +253,8 @@ export async function cargarCampana(codigo: string): Promise<Campana | { ok: fal
       envio: Number(data.envio),
       packs_por_envio: Number(data.packs_por_envio),
       total_un_pack: Number(data.total_un_pack),
+      // Sin tartas_por_kit (base anterior a la M54) queda 0 y la página no deja comprar.
+      tartas_por_kit: Number.isSafeInteger(Number(data.tartas_por_kit)) ? Number(data.tartas_por_kit) : 0,
       disponibles: Number(data.disponibles),
       tartas: (data.tartas ?? []).map((t: CampanaTarta) => ({
         ...t, orden: Number(t.orden), receta_id: Number(t.receta_id),
@@ -392,7 +399,7 @@ export const ERRORES_PEDIDO_NUEVO = [
 export function mensajePago(r: RespuestaError): string {
   switch (r.error) {
     case "campana_agotada":
-      return "Se han agotado los packs mientras pagabas.";
+      return "Se han agotado los kits mientras pagabas.";
     case "campana_cerrada":
       return "La venta de la campaña ha terminado.";
     case "franja_completa":

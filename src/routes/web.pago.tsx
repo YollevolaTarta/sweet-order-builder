@@ -355,7 +355,7 @@ function Pago() {
         {sinSitio ? (
           <p className="max-w-sm">
             {campana
-              ? "Mientras pagabas se agotaron los packs, así que no hemos podido confirmar tu pedido."
+              ? "Mientras pagabas se agotaron los kits, así que no hemos podido confirmar tu pedido."
               : "Mientras pagabas se completó la producción en la hora de recogida que elegiste, así que no hemos podido confirmar tu pedido. Puedes hacer otro para otra hora o fecha disponible."}
           </p>
         ) : d.motivo === "pedido_no_pendiente" ? (

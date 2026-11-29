@@ -10,15 +10,16 @@ import {
   almacenLocal, almacenSesion, decidirAlCargar, estadoDeRespuesta, guardarDatos, guardarDiciembre,
   leerDatos, leerLocal, olvidarPedido, prepararPago,
 } from "@/lib/checkout-local";
+import { MAX_KITS, type Kit, contar, itemCampana, quitar, restaurarKits, sumar, todosCompletos } from "@/lib/kit-casa";
 import { STORE_ID, euro } from "@/lib/menu";
 import { track } from "@/lib/meta-pixel";
 
 export const Route = createFileRoute("/web/diciembre")({
   head: () => ({ meta: [
-    { title: "Pack de Diciembre — Yo Llevo la Tarta" },
-    { name: "description", content: "Pack cerrado de 6 tartas en lata. Envío a España peninsular el 17 de diciembre de 2026." },
-    { property: "og:title", content: "Pack de Diciembre — Yo Llevo la Tarta" },
-    { property: "og:description", content: "Pack cerrado de 6 tartas en lata. Envío a España peninsular el 17 de diciembre de 2026." },
+    { title: "Plan Yo Llevo la Tarta en Casa — Yo Llevo la Tarta" },
+    { name: "description", content: "Kit para montar 4 tartas en casa, a elegir entre 6 recetas. Envío incluido a España peninsular el 17 de diciembre de 2026." },
+    { property: "og:title", content: "Plan Yo Llevo la Tarta en Casa — Yo Llevo la Tarta" },
+    { property: "og:description", content: "Kit para montar 4 tartas en casa, a elegir entre 6 recetas. Envío incluido a España peninsular el 17 de diciembre de 2026." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -66,7 +67,9 @@ function Diciembre() {
   const [noDisponible, setNoDisponible] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const [compra, setCompra] = useState(false);
-  const [cantidad, setCantidad] = useState(1);
+  // M54: un kit por elemento, con las receta_id elegidas (el servidor valida la elección y fija el precio).
+  const [kits, setKits] = useState<Kit[]>([[]]);
+  const cantidad = kits.length;
   const [cliente, setCliente] = useState({ nombre: "", apellidos: "", email: "", telefono: "", direccion: "", codigo_postal: "", ciudad: "" });
   const [aceptaCondiciones, setAceptaCondiciones] = useState(false);
   const [aceptaComercial, setAceptaComercial] = useState(false);
@@ -80,7 +83,7 @@ function Diciembre() {
   const [done, setDone] = useState<ResultadoPedido | null>(null);
   const navigate = useNavigate();
   // T-024: el pedido de pasarela ya creado se guarda en el navegador (checkout-local.ts), no en memoria,
-  // para no crear otro (ni reservar otro pack) al volver de Redsys o recargar. Bloqueo de doble clic.
+  // para no crear otro (ni reservar otro kit) al volver de Redsys o recargar. Bloqueo de doble clic.
   const enCurso = useRef(false);
   const restaurado = useRef(false);
   const [listo, setListo] = useState(false);
@@ -123,8 +126,12 @@ function Diciembre() {
     const datosGuardados = leerDatos(almacenSesion(), "diciembre", ahora);
     if (!seccion && !datosGuardados) return;
     if (datosGuardados) setCliente((c) => ({ ...c, ...datosGuardados }));
-    // La cantidad solo se ofrece: el selector y el servidor la limitan a los packs disponibles.
-    if (seccion?.cantidad) setCantidad(Math.min(seccion.cantidad, Math.max(1, campana.disponibles)));
+    // Kits y tartas elegidas: solo se ofrecen. La página los limita a las recetas y kits disponibles y el
+    // servidor vuelve a validarlo todo al pedir el presupuesto y al crear el pedido.
+    if (seccion?.cantidad) {
+      setKits(restaurarKits(seccion.selecciones, seccion.cantidad, campana.tartas.map((t) => t.receta_id),
+        campana.tartas_por_kit, Math.max(1, campana.disponibles)));
+    }
     if (campana.se_puede_comprar) setCompra(true);
     const pedido = seccion?.pedido;
     const emailPedido = datosGuardados?.email?.trim();
@@ -141,10 +148,10 @@ function Diciembre() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campana]);
 
-  // T-024: cantidad → localStorage (sin datos personales); datos del formulario → solo sessionStorage.
+  // T-024: kits y tartas elegidas → localStorage (sin datos personales); datos del formulario → solo sessionStorage.
   useEffect(() => {
-    if (listo) guardarDiciembre(almacenLocal(), { cantidad: compra ? cantidad : null }, Date.now());
-  }, [listo, compra, cantidad]);
+    if (listo) guardarDiciembre(almacenLocal(), { cantidad: compra ? kits.length : null, selecciones: compra ? kits : null }, Date.now());
+  }, [listo, compra, kits]);
   useEffect(() => {
     if (listo) guardarDatos(almacenSesion(), "diciembre", cliente, Date.now());
   }, [listo, cliente]);
@@ -153,10 +160,10 @@ function Diciembre() {
   const cpCompleto = /^[0-9]{5}$/.test(cp);
   const datos = useMemo<DatosPedidoWeb>(() => ({
     store_id: STORE_ID, entrega: "envio",
-    items: [{ tipo: "campana", campana: CODIGO, cantidad }],
+    items: [itemCampana(CODIGO, kits)],
     cliente: Object.fromEntries(Object.entries(cliente).map(([k, v]) => [k, v.trim()])),
     acepta_condiciones: false, acepta_comercial: false,
-  }), [cantidad, cliente]);
+  }), [kits, cliente]);
   const datosRef = useRef(datos);
   // Meta Pixel (T-012, DEC-010): solo eventos aprobados y sin datos personales. track() no hace nada sin consentimiento.
   const viewContentEnviado = useRef(false);
@@ -166,12 +173,17 @@ function Diciembre() {
     track("ViewContent", { content_ids: [CODIGO], content_type: "product", content_name: campana.nombre, value: campana.precio_pack, currency: "EUR" });
   }, [campana]);
   datosRef.current = datos;
-  const firma = `${cantidad}:${cp}:${quoteKey}`;
+  const firma = `${JSON.stringify(kits)}:${cp}:${quoteKey}`;
   const disponibilidad = campana?.disponibles ?? 0;
-  const comprable = !!campana?.se_puede_comprar;
+  // Sin tartas por kit (base anterior a la M54) no se puede comprar: nunca se envía un pedido a medias.
+  const comprable = !!campana?.se_puede_comprar && (campana?.tartas_por_kit ?? 0) > 0;
+  const tartasPorKit = campana?.tartas_por_kit ?? 0;
+  const orden = useMemo(() => (campana?.tartas ?? []).map((t) => t.receta_id), [campana]);
+  const kitsCompletos = todosCompletos(kits, tartasPorKit);
+  const cambiarKit = (i: number, f: (k: Kit) => Kit) => setKits((ks) => ks.map((k, j) => (j === i ? f(k) : k)));
 
   useEffect(() => {
-    if (!compra || !comprable || !cpCompleto || cantidad < 1 || cantidad > disponibilidad) {
+    if (!compra || !comprable || !cpCompleto || !kitsCompletos || cantidad < 1 || cantidad > disponibilidad) {
       setPresupuesto(null);
       setQuoteLoading(false);
       return;
@@ -192,21 +204,21 @@ function Diciembre() {
         if (r.error === "campana_agotada") {
           const restantes = Number(r.disponibles ?? 0);
           setCampana((c) => c ? { ...c, disponibles: restantes, agotado: restantes === 0, se_puede_comprar: restantes > 0 } : c);
-          if (restantes > 0) setCantidad(restantes);
+          if (restantes > 0) setKits((ks) => ks.slice(0, restantes));
         } else if (r.error === "campana_cerrada" || r.error === "campana_no_disponible") {
           setCampana((c) => c ? { ...c, se_puede_comprar: false } : c);
         }
       }
     }, 300);
     return () => { active = false; clearTimeout(t); };
-  }, [compra, comprable, cantidad, disponibilidad, cpCompleto, firma]);
+  }, [compra, comprable, kitsCompletos, cantidad, disponibilidad, cpCompleto, firma]);
 
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cliente.email.trim());
   const telOk = /^[+0-9][0-9\s]{7,}$/.test(cliente.telefono.trim());
   const clienteOk = cliente.nombre.trim().length > 1 && cliente.apellidos.trim().length > 1 && emailOk && telOk;
   const entregaOk = cliente.direccion.trim().length > 3 && cpCompleto && cliente.ciudad.trim().length > 1;
   const quoteActual = quoteFor === firma && !quoteLoading && !quoteError && cpCompleto;
-  const puedePagar = comprable && cantidad >= 1 && cantidad <= disponibilidad && !!config && aceptaCondiciones && clienteOk && entregaOk && !!presupuesto?.fecha_envio && quoteActual && !sending;
+  const puedePagar = comprable && kitsCompletos && cantidad >= 1 && cantidad <= disponibilidad && !!config && aceptaCondiciones && clienteOk && entregaOk && !!presupuesto?.fecha_envio && quoteActual && !sending;
 
   async function confirmar() {
     if (enCurso.current || !puedePagar || !presupuesto || !config || !presupuesto.fecha_envio) return;
@@ -251,7 +263,7 @@ function Diciembre() {
     } else if (r.error === "campana_agotada") {
       const restantes = Number(r.disponibles ?? 0);
       setCampana((c) => c ? { ...c, disponibles: restantes, agotado: restantes === 0, se_puede_comprar: restantes > 0 } : c);
-      if (restantes > 0) { setCantidad(restantes); setQuoteKey((k) => k + 1); }
+      if (restantes > 0) { setKits((ks) => ks.slice(0, restantes)); setQuoteKey((k) => k + 1); }
     } else if (r.error === "campana_cerrada" || r.error === "campana_no_disponible") {
       setCampana((c) => c ? { ...c, se_puede_comprar: false } : c);
     } else if (r.error === "condiciones_version_no_vigente") {
@@ -270,7 +282,7 @@ function Diciembre() {
     if (e.error === "pedido_ya_pagado") { navigate({ to: "/web/pago", search: { p: pedido_id } }); return; }
     setError(mensajePago(e));
     if (ERRORES_PEDIDO_NUEVO.includes(e.error)) olvidarPedido(almacenLocal(), "diciembre", Date.now());
-    // Nuevo presupuesto: actualiza packs disponibles, venta cerrada o día de salida.
+    // Nuevo presupuesto: actualiza kits disponibles, venta cerrada o día de salida.
     if (["campana_agotada", "campana_cerrada", "fecha_envio_actualizada"].includes(e.error)) setQuoteKey((k) => k + 1);
   }
 
@@ -302,12 +314,12 @@ function Diciembre() {
       <div className="flex aspect-[16/9] items-center justify-center bg-yllt-rosa text-sm font-medium text-foreground" role="img" aria-label="Imagen de la campaña">Imagen de la campaña</div>
       <section className="space-y-4 py-7">
         <h1 className="text-3xl font-black leading-tight sm:text-4xl">{campana.nombre}</h1>
-        <p className="text-lg leading-relaxed">Pack cerrado de 6 tartas en lata. 30 € el pack, envío 8,90 € por cada 2 packs. Sale el 17 de diciembre y llega el 18 antes de las 13:30. Solo envío a España peninsular.</p>
+        <p className="text-lg leading-relaxed">Kit para montar en casa: {campana.tartas_por_kit} tartas a elegir entre estas {campana.tartas.length} recetas, y puedes repetir. {euro(campana.precio_pack)} el kit con envío incluido. Sale el 17 de diciembre y llega el 18 antes de las 13:30. Solo envío a España peninsular.</p>
         {!comprable && <p role="status" className="rounded-lg bg-warn-soft px-4 py-4 text-xl font-bold">{campana.agotado ? "Campaña agotada" : "Campaña cerrada"}</p>}
         {config.pago_web_modo === "simulado" && <p className="rounded-lg bg-warn-soft px-4 py-3 text-center font-black">MODO PRUEBAS — no se cobra</p>}
       </section>
       <section className="border-y border-border py-6">
-        <h2 className="mb-5 text-2xl font-bold">Las 6 tartas</h2>
+        <h2 className="mb-5 text-2xl font-bold">Las {campana.tartas.length} recetas</h2>
         {!campana.alergenos_completos && <p role="status" className="mb-5 rounded-lg border border-warn bg-warn-soft px-4 py-4 font-bold">Información de alérgenos pendiente de confirmar</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           {campana.tartas.map((t) => <article key={t.receta_id} className="rounded-lg border border-border bg-card p-4">
@@ -320,24 +332,45 @@ function Diciembre() {
         </div>
         <div className="mt-6 space-y-3 text-sm leading-relaxed">
           <h2 className="text-xl font-bold">Alérgenos</h2>
-          <p>Debajo de cada tarta tienes sus alérgenos: los de la crema, el topping y el crumble de galleta. Revísalos antes de comprar, porque el pack es cerrado y no se puede cambiar ninguna tarta.</p>
+          <p>Debajo de cada tarta tienes sus alérgenos: los de la crema, el topping y el crumble de galleta. Revísalos antes de elegir tus tartas.</p>
           <p>Todas se elaboran en nuestro obrador, donde se manipulan gluten, frutos de cáscara, sésamo, leche y huevo. Puede contener trazas de cualquiera de ellos. Si tienes una alergia o intolerancia, escríbenos a rrss.yollevolatarta@gmail.com antes de comprar.</p>
         </div>
       </section>
       <div className="space-y-5 py-7">
         <CondicionesCampana />
-        {comprable && !compra && <Button className="h-auto w-full rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90" onClick={() => { track("InitiateCheckout", { content_ids: [CODIGO], content_type: "product", num_items: cantidad, currency: "EUR" }); setCompra(true); setAceptaCondiciones(false); setAceptaComercial(false); requestAnimationFrame(() => document.getElementById("compra-diciembre")?.scrollIntoView({ block: "start" })); }}>Comprar pack</Button>}
+        {comprable && !compra && <Button className="h-auto w-full rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90" onClick={() => { track("InitiateCheckout", { content_ids: [CODIGO], content_type: "product", num_items: kits.length, currency: "EUR" }); setCompra(true); setAceptaCondiciones(false); setAceptaComercial(false); requestAnimationFrame(() => document.getElementById("compra-diciembre")?.scrollIntoView({ block: "start" })); }}>Elegir mis tartas</Button>}
       </div>
       {comprable && compra && <section id="compra-diciembre" className="scroll-mt-5 border-t border-border pt-7">
         {config.pago_web_modo === "simulado" && <p className="mb-5 rounded-lg bg-warn-soft px-4 py-3 text-center font-black">MODO PRUEBAS — no se cobra</p>}
         <h2 className="mb-5 text-2xl font-black">Tu pedido</h2>
         <form onSubmit={(e) => { e.preventDefault(); void confirmar(); }} className="space-y-6">
-          <label className="block max-w-xs"><span className="mb-2 block text-sm font-bold">Cantidad de packs</span>
-            <select value={cantidad} disabled={sending} onChange={(e) => setCantidad(Number(e.target.value))} className="min-h-12 w-full rounded-lg border-2 border-border bg-card px-4 py-3 text-base font-bold">
-              {Array.from({ length: disponibilidad }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-            </select>
-          </label>
-          {disponibilidad < 10 && <p className="font-bold">Quedan {disponibilidad} packs</p>}
+          <fieldset disabled={sending} className="space-y-4">
+            <legend className="mb-1 text-xl font-bold">Elige tus tartas</legend>
+            <p className="text-sm">Cada kit lleva {tartasPorKit} tartas. Puedes repetir receta.</p>
+            {kits.map((kit, i) => <div key={i} className="rounded-lg border border-border bg-card p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="text-lg font-bold">Kit {i + 1}</h3>
+                <span className="text-sm font-bold tabular-nums">{kit.length}/{tartasPorKit} tartas</span>
+              </div>
+              <ul className="space-y-2">
+                {campana.tartas.map((t) => {
+                  const n = contar(kit, t.receta_id);
+                  return <li key={t.receta_id} className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-bold">{t.nombre}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button type="button" aria-label={`Quitar ${t.nombre} del kit ${i + 1}`} disabled={n === 0} onClick={() => cambiarKit(i, (k) => quitar(k, t.receta_id))} className="h-10 w-10 rounded-full border-2 border-border text-lg font-black disabled:opacity-40">−</button>
+                      <span className="w-6 text-center font-bold tabular-nums" aria-label={`${n} de ${t.nombre}`}>{n}</span>
+                      <button type="button" aria-label={`Añadir ${t.nombre} al kit ${i + 1}`} disabled={kit.length >= tartasPorKit} onClick={() => cambiarKit(i, (k) => sumar(k, t.receta_id, tartasPorKit, orden))} className="h-10 w-10 rounded-full border-2 border-border text-lg font-black disabled:opacity-40">+</button>
+                    </span>
+                  </li>;
+                })}
+              </ul>
+              {kits.length > 1 && <Button type="button" variant="outline" className="mt-3" onClick={() => setKits((ks) => ks.filter((_, j) => j !== i))}>Quitar este kit</Button>}
+            </div>)}
+            {kits.length < Math.min(disponibilidad, MAX_KITS) && <Button type="button" variant="outline" onClick={() => setKits((ks) => [...ks, []])}>Añadir otro kit</Button>}
+          </fieldset>
+          {disponibilidad < 10 && <p className="font-bold">{disponibilidad === 1 ? "Queda 1 kit" : `Quedan ${disponibilidad} kits`}</p>}
+          {!kitsCompletos && <p role="status" className="text-sm font-bold">Elige {tartasPorKit} tartas en cada kit para ver el total.</p>}
           <fieldset disabled={sending} className="grid gap-3 sm:grid-cols-2">
             <legend className="mb-3 text-xl font-bold">Tus datos y dirección de envío</legend>
             {CAMPOS.map((f) => <label key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}>

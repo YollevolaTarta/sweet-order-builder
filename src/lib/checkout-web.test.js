@@ -49,11 +49,31 @@ test("confirmation forwards the last quote total and shipping date in one call",
 });
 
 test("zero stock and remaining stock have distinct errors", () => {
-  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 0 })).toBe("Se han agotado los packs.");
-  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 4 })).toBe("Solo quedan 4 packs.");
+  // M54: la campaña vende kits.
+  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 0 })).toBe("Se han agotado los kits.");
+  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 4 })).toBe("Solo quedan 4 kits.");
 });
 
 test("shipping date is December 17 and cutoff is December 16 at 16:00 Madrid", () => {
   expect(fechaEnvioLabel("2026-12-17")).toBe("jueves 17 de diciembre");
   expect(plazoLabel("2026-12-16T15:00:00+00:00")).toBe("miércoles 16 de diciembre a las 16:00");
+});
+test("M54: tartas_por_kit llega como número; sin él (base anterior) queda 0", async () => {
+  rpc.mockResolvedValue({ data: { ok: true, codigo: "diciembre-2026", precio_pack: "39.90", envio: "0.00", packs_por_envio: "1", total_un_pack: "39.90", tartas_por_kit: "4", disponibles: "30", tartas: [] }, error: null });
+  const c = await cargarCampana("diciembre-2026");
+  if (!("codigo" in c)) throw new Error("Expected campaign");
+  expect(c.tartas_por_kit).toBe(4);
+  expect(c.precio_pack).toBe(39.9);
+  expect(c.envio).toBe(0);
+  rpc.mockResolvedValue({ data: { ok: true, codigo: "diciembre-2026", precio_pack: "30.00", envio: "8.90", packs_por_envio: "2", total_un_pack: "38.90", disponibles: "30", tartas: [] }, error: null });
+  const viejo = await cargarCampana("diciembre-2026");
+  if (!("codigo" in viejo)) throw new Error("Expected campaign");
+  expect(viejo.tartas_por_kit).toBe(0);
+});
+
+test("M54: mensajes de kits", () => {
+  expect(mensajeError({ ok: false, error: "seleccion_no_valida" })).toBe("Cada kit lleva 4 tartas. Revisa tu elección.");
+  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 1 })).toBe("Solo queda 1 kit.");
+  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 3 })).toBe("Solo quedan 3 kits.");
+  expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 0 })).toBe("Se han agotado los kits.");
 });
