@@ -41,16 +41,27 @@ function CondicionesCampana() {
   return (
     <section className="space-y-3 text-sm leading-relaxed">
       <h2 className="text-xl font-bold">Condiciones de la campaña de diciembre</h2>
-      <p>Estas condiciones se aplican al Pack de Diciembre y forman parte de nuestras <a href="/condiciones" target="_blank" rel="noopener" className="underline">Condiciones de compra</a>. Donde digan algo distinto, mandan estas.</p>
+      <p>Estas condiciones se aplican a «Plan Yo Llevo la Tarta en Casa» y forman parte de nuestras <a href="/condiciones#campanas" target="_blank" rel="noopener" className="underline">Condiciones de compra</a>. Donde digan algo distinto, mandan estas.</p>
       <ul className="list-disc space-y-3 pl-5">
-        <li><strong>Qué compras:</strong> un pack cerrado de 6 tartas, una de cada receta indicada. No se puede cambiar ni sustituir ninguna. 30 € por pack, IVA incluido.</li>
-        <li><strong>Cómo llega:</strong> en frío, como kit para montar en casa: ingredientes por separado y etiquetados, con lo necesario para montarlas y las instrucciones.</li>
+        <li><strong>Qué compras:</strong> un kit para montar en casa 4 tartas, que eliges entre las 6 recetas; puedes repetir receta.
+          <ul className="mt-2 list-[circle] space-y-1 pl-5">
+            <li>Incluye los ingredientes de las 4 tartas (crumble, crema base y topping), separados y etiquetados, 8 mangas pasteleras (2 por tarta) y 4 vasos.</li>
+            <li>No incluye tartas montadas.</li>
+            <li>Tendrás las instrucciones de montaje disponibles en la página de venta de los planes.</li>
+          </ul>
+        </li>
+        <li><strong>Precio:</strong> 39,90 € por kit, IVA y envío refrigerado incluidos. Puedes comprar varios kits, cada uno con sus tartas.</li>
         <li><strong>Solo envío a domicilio</strong>, en España peninsular. No hay recogida en tienda.</li>
-        <li><strong>Gastos de envío:</strong> 8,90 € por expedición. Cada expedición lleva hasta 2 packs: 1 pack, 38,90 €; 2 packs, 68,90 €; 3 packs, 107,80 € (dos expediciones, que pueden llegar por separado).</li>
-        <li><strong>Envío y entrega:</strong> todos los pedidos salen el jueves 17 de diciembre de 2026 con SEUR. Entrega prevista el viernes 18 de diciembre antes de las 13:30. No se puede elegir otro día.</li>
-        <li><strong>Unidades limitadas:</strong> 30 packs en total. La venta se cierra el 16 de diciembre de 2026 a las 16:00 (hora peninsular), o antes si se agotan. El pedido solo queda confirmado cuando se completa el pago.</li>
-        <li><strong>Cancelación:</strong> gratis hasta el 16 de diciembre de 2026 a las 16:00. Escríbenos a rrss.yollevolatarta@gmail.com con tu número de pedido y te devolvemos el importe íntegro, envío incluido, por el mismo medio de pago y en un máximo de 14 días. Después ya no se puede cancelar: es un producto perecedero preparado para una única expedición.</li>
-        <li><strong>Al recibirlo:</strong> guárdalo en la nevera nada más llegar y sigue las instrucciones del kit.</li>
+        <li><strong>Envío y entrega:</strong>
+          <ul className="mt-2 list-[circle] space-y-1 pl-5">
+            <li>Cada kit es una expedición independiente; si compras varios, pueden llegar por separado.</li>
+            <li>Todos salen el jueves 17 de diciembre de 2026 con SEUR.</li>
+            <li>Entrega prevista el viernes 18 de diciembre antes de las 13:30. No se puede elegir otro día.</li>
+          </ul>
+        </li>
+        <li><strong>Unidades limitadas:</strong> 30 kits en total. La venta se cierra el 16 de diciembre de 2026 a las 16:00 (hora peninsular), o antes si se agotan. El pedido solo queda confirmado cuando se completa el pago.</li>
+        <li><strong>Cancelación:</strong> gratis hasta el 16 de diciembre de 2026 a las 16:00. Escríbenos a rrss.yollevolatarta@gmail.com con tu número de pedido. Se cancela el pedido completo, con todos sus kits, y te devolvemos el importe íntegro, envío incluido, por el mismo medio de pago y en un máximo de 14 días. Después ya no se puede cancelar: es un producto perecedero preparado para una única expedición.</li>
+        <li><strong>Al recibirlo:</strong> guárdalo en la nevera nada más llegar y sigue las instrucciones de montaje de la página de venta de los planes.</li>
         <li><strong>Si no se puede entregar</strong> porque no hay nadie o la dirección o el teléfono son incorrectos, no hay reembolso ni reenvío.</li>
         <li><strong>Si llega dañado, incompleto o en mal estado,</strong> avísanos en las 24 horas siguientes a la entrega, en rrss.yollevolatarta@gmail.com, con el número de pedido y fotos del producto y del embalaje. Si la causa es nuestra o del transportista, te lo reponemos si es posible o te devolvemos el importe de lo afectado.</li>
       </ul>
@@ -314,7 +325,7 @@ function Diciembre() {
       <div className="flex aspect-[16/9] items-center justify-center bg-yllt-rosa text-sm font-medium text-foreground" role="img" aria-label="Imagen de la campaña">Imagen de la campaña</div>
       <section className="space-y-4 py-7">
         <h1 className="text-3xl font-black leading-tight sm:text-4xl">{campana.nombre}</h1>
-        <p className="text-lg leading-relaxed">Kit para montar en casa: {campana.tartas_por_kit} tartas a elegir entre estas {campana.tartas.length} recetas, y puedes repetir. {euro(campana.precio_pack)} el kit con envío incluido. Sale el 17 de diciembre y llega el 18 antes de las 13:30. Solo envío a España peninsular.</p>
+        <p className="text-lg leading-relaxed">Kit para montar en casa: {campana.tartas_por_kit} tartas a elegir entre estas {campana.tartas.length} recetas, y puedes repetir. {euro(campana.precio_pack)} el kit con envío incluido. Sale el 17 de diciembre, con entrega prevista el 18 antes de las 13:30. Solo envío a España peninsular.</p>
         {!comprable && <p role="status" className="rounded-lg bg-warn-soft px-4 py-4 text-xl font-bold">{campana.agotado ? "Campaña agotada" : "Campaña cerrada"}</p>}
         {config.pago_web_modo === "simulado" && <p className="rounded-lg bg-warn-soft px-4 py-3 text-center font-black">MODO PRUEBAS — no se cobra</p>}
       </section>
@@ -333,7 +344,7 @@ function Diciembre() {
         <div className="mt-6 space-y-3 text-sm leading-relaxed">
           <h2 className="text-xl font-bold">Alérgenos</h2>
           <p>Debajo de cada tarta tienes sus alérgenos: los de la crema, el topping y el crumble de galleta. Revísalos antes de elegir tus tartas.</p>
-          <p>Todas se elaboran en nuestro obrador, donde se manipulan gluten, frutos de cáscara, sésamo, leche y huevo. Puede contener trazas de cualquiera de ellos. Si tienes una alergia o intolerancia, escríbenos a rrss.yollevolatarta@gmail.com antes de comprar.</p>
+          <p>Todas se elaboran en nuestro obrador, donde se manipulan gluten, frutos de cáscara, sésamo, leche y huevo. Pueden contener trazas de cualquiera de ellos. Si tienes una alergia o intolerancia, escríbenos a rrss.yollevolatarta@gmail.com antes de comprar.</p>
         </div>
       </section>
       <div className="space-y-5 py-7">

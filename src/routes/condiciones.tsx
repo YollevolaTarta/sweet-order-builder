@@ -100,14 +100,26 @@ function Page() {
         <li>Podemos actualizar estas condiciones; a cada pedido se le aplica la versión vigente cuando lo hiciste.</li>
         <li>Se aplica la ley española. Si eres consumidor, son competentes los tribunales de tu domicilio.</li>
       </ul>
-      <H id="campanas">Anexo · Campaña de diciembre 2026: Pack de Diciembre</H>
+      <H id="campanas">Anexo · Campaña de diciembre 2026: «Plan Yo Llevo la Tarta en Casa»</H>
       <ul>
-        <li><strong>Producto:</strong> pack cerrado de 6 tartas, una de cada receta indicada. No se puede cambiar ninguna. 30 € por pack, IVA incluido.</li>
-        <li><strong>Solo envío a domicilio</strong> en España peninsular, en frío y como kit para montar en casa. Sin recogida en tienda.</li>
-        <li><strong>Gastos de envío:</strong> 8,90 € por expedición; cada expedición lleva hasta 2 packs. 1 pack, 38,90 €; 2 packs, 68,90 €; 3 packs, 107,80 € (dos expediciones, que pueden llegar por separado).</li>
-        <li><strong>Envío y entrega:</strong> todos los pedidos salen el jueves 17 de diciembre de 2026 con SEUR. Entrega prevista el viernes 18 de diciembre antes de las 13:30. No se puede elegir otro día.</li>
-        <li><strong>Unidades limitadas:</strong> 30 packs. La venta se cierra el 16 de diciembre de 2026 a las 16:00 (hora peninsular), o antes si se agotan.</li>
-        <li><strong>Cancelación:</strong> gratis hasta el 16 de diciembre de 2026 a las 16:00, por email a <Email /> con tu número de pedido. Reembolso íntegro, envío incluido, en un máximo de 14 días. Después no se puede cancelar.</li>
+        <li><strong>Producto:</strong> kit para montar en casa 4 tartas, que eliges entre las 6 recetas de la campaña; puedes repetir receta.
+          <ul>
+            <li>Incluye los ingredientes de las 4 tartas (crumble, crema base y topping), separados y etiquetados, 8 mangas pasteleras (2 por tarta) y 4 vasos.</li>
+            <li>No incluye tartas montadas.</li>
+            <li>Tendrás las instrucciones de montaje disponibles en la página de venta de los planes.</li>
+          </ul>
+        </li>
+        <li><strong>Precio:</strong> 39,90 € por kit, IVA y envío refrigerado incluidos. Puedes comprar varios kits en el mismo pedido, cada uno con sus tartas.</li>
+        <li><strong>Solo envío a domicilio</strong> en España peninsular, en frío. Sin recogida en tienda.</li>
+        <li><strong>Envío y entrega:</strong>
+          <ul>
+            <li>Cada kit es una expedición independiente; si compras varios, pueden llegar por separado.</li>
+            <li>Todos los kits salen el jueves 17 de diciembre de 2026 con SEUR.</li>
+            <li>Entrega prevista el viernes 18 de diciembre antes de las 13:30. No se puede elegir otro día.</li>
+          </ul>
+        </li>
+        <li><strong>Unidades limitadas:</strong> 30 kits. La venta se cierra el 16 de diciembre de 2026 a las 16:00 (hora peninsular), o antes si se agotan.</li>
+        <li><strong>Cancelación:</strong> gratis hasta el 16 de diciembre de 2026 a las 16:00, por email a <Email /> con tu número de pedido. Se cancela el pedido completo, con todos sus kits. Reembolso íntegro, envío incluido, en un máximo de 14 días. Después no se puede cancelar.</li>
         <li>Si no se puede entregar por ausencia o datos incorrectos, no hay reembolso ni reenvío. Si llega dañado, incompleto o en mal estado, aplica el punto 10.</li>
       </ul>
     </LegalPage>
