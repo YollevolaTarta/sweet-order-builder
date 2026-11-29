@@ -21,12 +21,12 @@ function Page() {
       <ul>
         <li>Junto a cada ingrediente, receta, pack o tarta indicamos los alérgenos que contiene, de entre los 14 de declaración obligatoria.</li>
         <li>Si configuras tu postre, antes de pagar ves los alérgenos de todo lo que has elegido.</li>
-        <li>En los productos cerrados (recetas, packs y campañas) ves los alérgenos de cada tarta: crema, topping y crumble.</li>
+        <li>En las recetas, los packs y el kit «Plan Yo Llevo la Tarta en Casa» ves los alérgenos de cada tarta: crema, topping y crumble.</li>
       </ul>
       <H>Si tienes una alergia o intolerancia</H>
       <p>No podemos garantizar la ausencia de trazas. Si tienes una alergia o intolerancia, revisa tu pedido antes de pagar y escríbenos a <Email /> antes de comprar si tienes cualquier duda.</p>
       <H>Conservación</H>
-      <p>Conserva cada producto según su etiqueta y sus instrucciones. Cada ingrediente del kit de envío lleva su propia etiqueta, con su fecha.</p>
+      <p>Conserva cada producto según su etiqueta y sus instrucciones. Cada ingrediente del kit «Plan Yo Llevo la Tarta en Casa» lleva su propia etiqueta, con su fecha.</p>
       <H>Elaborado por</H>
       <p>YO LLEVO LA TARTA, S.L.U. · C/ Artekale 45, 48005 Bilbao (Bizkaia).</p>
     </LegalPage>

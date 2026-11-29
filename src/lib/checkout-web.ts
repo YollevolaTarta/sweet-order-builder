@@ -185,6 +185,9 @@ export function mensajeError(r: RespuestaError): string {
       return "Elige cuántos kits quieres.";
     case "seleccion_no_valida":
       return "Cada kit lleva 4 tartas. Revisa tu elección.";
+    case "envio_solo_kit":
+      // M55: solo se envía el kit de /web/diciembre; la carta de tienda es solo recogida.
+      return "Los productos de la tienda son solo para recoger en tienda.";
     case "campana_solo_envio":
     case "campana_no_combinable":
       return GENERICO;
@@ -394,6 +397,7 @@ export const ERRORES_PEDIDO_NUEVO = [
   "franja_no_valida",
   "franja_completa",
   "fecha_envio_actualizada",
+  "envio_no_disponible", // M55: pedido de envío creado antes de que la carta pasara a ser solo recogida
 ];
 
 export function mensajePago(r: RespuestaError): string {
@@ -408,6 +412,8 @@ export function mensajePago(r: RespuestaError): string {
       return "Tu franja ya no está disponible. Elige otra.";
     case "fecha_envio_actualizada":
       return "Ha pasado la hora de corte del envío. Revisa el nuevo día de salida y pulsa de nuevo Pagar ahora.";
+    case "envio_no_disponible":
+      return "No hemos podido abrir el pago de este pedido. Vuelve a hacer el pedido.";
     case "pedido_ya_pagado":
       return "Este pedido ya está pagado.";
     case "demasiados_intentos":

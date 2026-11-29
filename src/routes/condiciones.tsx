@@ -28,7 +28,7 @@ function Page() {
       <H>3. Cómo se compra</H>
       <ol>
         <li>Eliges los productos.</li>
-        <li>Eliges recogida en tienda o envío a domicilio, según lo que permita cada producto.</li>
+        <li>Eliges cómo recibirlo: los productos de la carta de tienda son solo para recoger en tienda, y el kit «Plan Yo Llevo la Tarta en Casa» es solo para envío a domicilio.</li>
         <li>Revisas el resumen: productos, alérgenos, gastos de envío y precio total con IVA. Antes de pagar puedes volver atrás y corregir el pedido o tus datos.</li>
         <li>Aceptas estas condiciones y pagas.</li>
         <li>Te enviamos un email de confirmación con el número de pedido y los datos de recogida o de envío.</li>
@@ -56,11 +56,11 @@ function Page() {
       </ul>
       <H>7. Envío a domicilio</H>
       <ul>
+        <li>Solo enviamos el kit «Plan Yo Llevo la Tarta en Casa». Los demás productos son solo para recoger en tienda.</li>
         <li>Solo a España peninsular (no Baleares, Canarias, Ceuta, Melilla ni fuera de España).</li>
-        <li>Llega en frío, como kit para montar en casa, con los ingredientes etiquetados y las instrucciones. El cake shake no se envía.</li>
-        <li>Gastos de envío: 9 € por pedido, salvo que una campaña diga otra cosa (punto 12).</li>
-        <li>Preparamos los envíos los miércoles y jueves. Los pedidos hechos hasta el miércoles a las 16:00 salen el miércoles; los hechos desde entonces hasta el jueves a las 16:00 salen el jueves. Los posteriores salen el miércoles siguiente.</li>
-        <li>Enviamos con SEUR. Entrega prevista: entre 24 y 48 horas desde la salida. No hay entregas en sábado, domingo ni festivos.</li>
+        <li>El kit llega en frío y es para montar en casa: los ingredientes van separados y etiquetados, con las mangas pasteleras y los vasos. No incluye tartas montadas. Tendrás las instrucciones de montaje disponibles en la página de venta de los planes.</li>
+        <li>El precio del kit incluye el envío. Cada kit es un envío independiente: si compras varios, pueden llegar por separado.</li>
+        <li>Enviamos con SEUR. La fecha de salida y la entrega prevista se indican antes de comprar y en tu email de confirmación. No hay entregas en sábado, domingo ni festivos.</li>
         <li>Indica una dirección donde haya alguien para recibirlo y un teléfono correcto. <strong>Si no se puede entregar porque no hay nadie o los datos son incorrectos, no hay reembolso ni reenvío</strong>, porque es un producto perecedero.</li>
         <li>Al recibirlo, guárdalo en la nevera enseguida.</li>
       </ul>

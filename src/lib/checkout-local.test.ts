@@ -158,7 +158,6 @@ async function vueltaAPago(srv: Servidor, local: Memoria, sesion: Memoria, id: n
 
 const EMAIL = "cliente@ejemplo.test";
 const firmaRecogida = JSON.stringify({ entrega: "recoger", franja: "2026-11-27T17:00:00Z", items: [1], email: EMAIL });
-const firmaEnvio = JSON.stringify({ entrega: "envio", cp: "48005", items: [1], email: EMAIL });
 const firmaCampana = JSON.stringify({ campana: "diciembre-2026", cantidad: 1, email: EMAIL });
 
 // ---------- Almacenamiento ----------
@@ -270,7 +269,7 @@ describe("privacidad", () => {
   test("en localStorage no hay datos personales ni de pago", async () => {
     const s = new Memoria();
     const huella = await huellaDe(JSON.stringify({ cliente: { email: EMAIL, telefono: "600000000" } }));
-    guardarConfigura(s, { cesta: [item("a")], entrega: "envio", pedido: { id: 5, huella } }, T0);
+    guardarConfigura(s, { cesta: [item("a")], entrega: "recoger", pedido: { id: 5, huella } }, T0);
     expect(s.getItem(CLAVE_LOCAL)!.includes(huella!)).toBe(false); // la huella nunca va a localStorage
     guardarDiciembre(s, { cantidad: 1 }, T0);
     const texto = s.getItem(CLAVE_LOCAL)!;
@@ -449,27 +448,30 @@ describe("20 casos de T-024", () => {
     expect(srv.creados).toBe(1);
   });
 
-  test("4 · envío → autorizado", async () => {
+  test("4 · (M55: la carta ya no se envía) recogida con varias tartas → autorizado", async () => {
     const srv = new Servidor();
     const local = new Memoria();
-    guardarConfigura(local, { cesta: [item("a")], entrega: "envio" }, T0);
-    const r = await pagarAhora(srv, local, "configura", firmaEnvio, EMAIL);
+    guardarConfigura(local, { cesta: [item("a"), item("b", 9.9)], entrega: "recoger", franja: "2026-11-27T17:00:00Z" }, T0);
+    const r = await pagarAhora(srv, local, "configura", firmaRecogida, EMAIL);
     if (r.tipo !== "pagar") throw new Error();
     srv.autorizar(r.pedidoId);
     expect(await vueltaAPago(srv, local, new Memoria(), r.pedidoId, EMAIL)).toBe("pagado");
     expect(srv.creados).toBe(1);
   });
 
-  test("5 · envío → rechazado: cesta y pedido se conservan para reintentar", async () => {
+  test("5 · (M55: la carta ya no se envía) recogida rechazada: cesta y pedido se conservan para reintentar", async () => {
     const srv = new Servidor();
     const local = new Memoria();
-    guardarConfigura(local, { cesta: [item("a")], entrega: "envio" }, T0);
-    const r = await pagarAhora(srv, local, "configura", firmaEnvio, EMAIL);
+    guardarConfigura(local, { cesta: [item("a")], entrega: "recoger", franja: "2026-11-27T17:00:00Z" }, T0);
+    const r = await pagarAhora(srv, local, "configura", firmaRecogida, EMAIL);
     if (r.tipo !== "pagar") throw new Error();
     srv.rechazar(r.pedidoId);
     await vueltaAPago(srv, local, new Memoria(), r.pedidoId, EMAIL);
     expect(leerLocal(local, T0).configura?.pedido?.id).toBe(r.pedidoId);
-    expect(leerLocal(local, T0).configura?.entrega).toBe("envio");
+    expect(leerLocal(local, T0).configura?.entrega).toBe("recoger");
+    const r2 = await pagarAhora(srv, local, "configura", firmaRecogida, EMAIL);
+    expect(r2).toEqual({ tipo: "pagar", pedidoId: r.pedidoId });
+    expect(srv.creados).toBe(1);
   });
 
   test("6 · campaña → autorizado", async () => {
@@ -647,11 +649,11 @@ describe("20 casos de T-024", () => {
     // Doble cobro: el pedido está pagado.
     const local2 = new Memoria();
     guardarConfigura(local2, { cesta: [item("a")] }, T0);
-    const r2 = await pagarAhora(srv, local2, "configura", firmaEnvio, EMAIL);
+    const r2 = await pagarAhora(srv, local2, "configura", firmaRecogida, EMAIL);
     if (r2.tipo !== "pagar") throw new Error();
     srv.autorizar(r2.pedidoId);
     srv.pedidos.get(r2.pedidoId)!.devolucion = { motivo: "doble_cobro" };
-    expect(await pagarAhora(srv, local2, "configura", firmaEnvio, EMAIL)).toEqual({
+    expect(await pagarAhora(srv, local2, "configura", firmaRecogida, EMAIL)).toEqual({
       tipo: "ir_a_pago",
       pedidoId: r2.pedidoId,
     });
@@ -825,5 +827,67 @@ describe("M54 · tartas elegidas de cada kit", () => {
     srv.autorizar(r.pedidoId);
     expect(await vueltaAPago(srv, local, new Memoria(), r.pedidoId, EMAIL)).toBe("pagado");
     expect(leerLocal(local, T0).diciembre).toBeNull();
+  });
+});
+
+describe("M55 · la carta de tienda es solo recogida: secciones guardadas con envío se descartan", () => {
+  // Tal como lo habría escrito la web antes de la M55 (T-024): entrega «envio», con o sin pedido.
+  const antigua = (extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      v: 1,
+      configura: { creado: T0, cesta: [item("a")], entrega: "envio", franja: null, paso: "checkout", pedido: null, ...extra },
+      diciembre: { creado: T0, cantidad: 1, selecciones: [[17, 18, 19, 20]], pedido: null },
+    });
+
+  test("la sección de /web/configura con envío se descarta entera; la de /web/diciembre se conserva", () => {
+    const s = new Memoria();
+    s.setItem(CLAVE_LOCAL, antigua());
+    const e = leerLocal(s, T0 + H);
+    expect(e.configura).toBeNull();
+    expect(e.diciembre?.selecciones).toEqual([[17, 18, 19, 20]]);
+    const raw = JSON.parse(s.getItem(CLAVE_LOCAL)!);
+    expect(raw.configura).toBeNull(); // el navegador queda limpio
+    expect(raw.diciembre.cantidad).toBe(1);
+  });
+
+  test("solo con esa sección, la clave entera desaparece", () => {
+    const s = new Memoria();
+    s.setItem(CLAVE_LOCAL, JSON.stringify({ v: 1, configura: JSON.parse(antigua()).configura, diciembre: null }));
+    expect(leerLocal(s, T0).configura).toBeNull();
+    expect(s.getItem(CLAVE_LOCAL)).toBeNull();
+  });
+
+  test("su pedido no se consulta ni se reutiliza (en la base no se toca): al pagar se crea uno de recogida", async () => {
+    const srv = new Servidor();
+    const local = new Memoria();
+    const sesion = new Memoria();
+    const viejo = await srv.crear(EMAIL)();
+    srv.iniciar(viejo.pedido_id);
+    local.setItem(CLAVE_LOCAL, antigua({ pedido: { id: viejo.pedido_id } }));
+    guardarHuella(sesion, "configura", { id: viejo.pedido_id, valor: (await huellaDe(firmaRecogida))! }, T0);
+    let consultas = 0;
+    guardarConfigura(local, { cesta: [item("b")], entrega: "recoger", franja: "2026-11-27T17:00:00Z" }, T0 + H);
+    const r = await prepararPago("configura", firmaRecogida, EMAIL, {
+      local,
+      sesion,
+      ahora: () => T0 + H,
+      consultar: async (...a) => (consultas++, srv.consultar(...a)),
+      crear: srv.crear(EMAIL),
+    });
+    expect(consultas).toBe(0);
+    expect(r.tipo === "pagar" && r.pedidoId !== viejo.pedido_id).toBe(true);
+    expect(srv.pedidos.get(viejo.pedido_id)).toEqual({ email: EMAIL, pago: "pendiente", cancelado: false, intentos: ["pendiente"], devolucion: null });
+    expect(leerLocal(local, T0 + H).configura?.cesta.map((i) => i.uid)).toEqual(["b"]);
+  });
+
+  test("sin entrega elegida todavía (o con un valor no fiable, como en T-024), la cesta se conserva", () => {
+    const s = new Memoria();
+    s.setItem(CLAVE_LOCAL, antigua({ entrega: "mensajero" }));
+    expect(leerLocal(s, T0).configura?.cesta).toHaveLength(1);
+    expect(leerLocal(s, T0).configura?.entrega).toBeNull();
+    s.removeItem(CLAVE_LOCAL);
+    guardarConfigura(s, { cesta: [item("a")] }, T0);
+    expect(leerLocal(s, T0).configura?.cesta).toHaveLength(1);
+    expect(leerLocal(s, T0).configura?.entrega).toBeNull();
   });
 });

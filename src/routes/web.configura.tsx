@@ -5,7 +5,6 @@ import {
   confirmarPedido,
   consultarEstadoPago,
   ERRORES_PEDIDO_NUEVO,
-  fechaEnvioLabel,
   guardarPago,
   irAPagar,
   itemsParaServidor,
@@ -44,7 +43,6 @@ import { CartView } from "@/components/cart-view";
 import { WEB_FORMATS, formatoDe, useWebOrder } from "@/lib/web-order";
 import { precioPorFormato, supabaseYLLT } from "@/lib/supabase-yllt";
 import {
-  cartTieneShake,
   cartTotal,
   cartUnidades,
   itemDePack,
@@ -64,12 +62,12 @@ export const Route = createFileRoute("/web/configura")({
       { title: "Configura tu pedido — Yo Llevo la Tarta" },
       {
         name: "description",
-        content: "Elige formato, crema y toppings y decide si recoges en tienda o lo recibes en casa.",
+        content: "Elige formato, crema y toppings y recógelo en tienda.",
       },
       { property: "og:title", content: "Configura tu pedido — Yo Llevo la Tarta" },
       {
         property: "og:description",
-        content: "Tu postre a medida, para recoger en Bilbao Casco Viejo o a domicilio.",
+        content: "Tu postre a medida, para recoger en Bilbao Casco Viejo.",
       },
     ],
   }),
@@ -77,7 +75,8 @@ export const Route = createFileRoute("/web/configura")({
 });
 
 type Step = "formato" | "liquido" | "catalogo" | "crema" | "toppings" | "resumen" | "cesta" | "checkout";
-type Entrega = "recoger" | "envio";
+// M55: la carta de tienda es solo recogida (el envío a domicilio solo existe para el kit de /web/diciembre).
+const entrega = "recoger" as const;
 type Franja = { franja: string; libres: number };
 
 const STORE_NAME = "Bilbao - Casco Viejo";
@@ -174,24 +173,18 @@ function WebConfigura() {
   const index = Math.max(0, flow.indexOf(step));
   const progress = ((index + 1) / flow.length) * 100;
 
-  // Entrega + cliente
-  const [entrega, setEntrega] = useState<Entrega>("recoger");
+  // Recogida + cliente
   const [franjas, setFranjas] = useState<Franja[]>([]);
   const [franja, setFranja] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [apellidos, setApellidos] = useState("");
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [direccion, setDireccion] = useState("");
-  const [codigoPostal, setCodigoPostal] = useState("");
-  const [ciudad, setCiudad] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{
     numero: string | null;
-    entrega: Entrega;
     franja: string | null;
-    fecha_envio: string | null;
   } | null>(null);
   // T-024: el pedido de pasarela ya creado se guarda en el navegador (checkout-local.ts), no en memoria,
   // para no crear otro al volver de Redsys o recargar. Bloqueo de doble clic en «Pagar ahora».
@@ -225,13 +218,9 @@ function WebConfigura() {
       setApellidos(datos.apellidos ?? "");
       setEmail(datos.email ?? "");
       setTelefono(datos.telefono ?? "");
-      setDireccion(datos.direccion ?? "");
-      setCodigoPostal(datos.codigo_postal ?? "");
-      setCiudad(datos.ciudad ?? "");
     }
     if (!seccion) return;
     // La franja guardada solo se ofrece; el servidor la vuelve a validar (franjas_disponibles y presupuesto).
-    if (seccion.entrega) setEntrega(seccion.entrega);
     if (seccion.franja) setFranja(seccion.franja);
     // El paso solo se restaura si la página se cargó en esta ruta (recarga o vuelta de Redsys).
     if (vista !== "cesta" && order.rutaInicial === "/web/configura" && seccion.paso && seccion.cesta.length) {
@@ -257,7 +246,7 @@ function WebConfigura() {
     if (!listo) return;
     const paso = step === "cesta" || step === "checkout" ? step : null;
     guardarConfigura(almacenLocal(), { entrega, franja, paso }, Date.now());
-  }, [listo, entrega, franja, step]);
+  }, [listo, franja, step]);
 
   // T-024: datos del formulario → solo sessionStorage (esta pestaña).
   useEffect(() => {
@@ -265,10 +254,10 @@ function WebConfigura() {
     guardarDatos(
       almacenSesion(),
       "configura",
-      { nombre, apellidos, email, telefono, direccion, codigo_postal: codigoPostal, ciudad },
+      { nombre, apellidos, email, telefono },
       Date.now(),
     );
-  }, [listo, nombre, apellidos, email, telefono, direccion, codigoPostal, ciudad]);
+  }, [listo, nombre, apellidos, email, telefono]);
 
   // Config pública, casillas y presupuesto del servidor.
   const [config, setConfig] = useState<ConfigWeb | null>(null);
@@ -282,13 +271,7 @@ function WebConfigura() {
   const [quoteKey, setQuoteKey] = useState(0);
   const [franjasKey, setFranjasKey] = useState(0);
 
-  const hayShake = cartTieneShake(cart);
   const numTartas = Math.max(1, cartUnidades(cart));
-
-  // El cake shake solo se puede recoger en tienda.
-  useEffect(() => {
-    if (hayShake) setEntrega("recoger");
-  }, [hayShake]);
 
   useEffect(() => {
     if (step !== "checkout") return;
@@ -317,38 +300,28 @@ function WebConfigura() {
     };
   }, [step, configKey]);
 
-  const cp = codigoPostal.trim();
-  const cpCompleto = /^[0-9]{5}$/.test(cp);
   const itemsServidor = useMemo(() => itemsParaServidor(cart), [cart]);
   const datosBase = useMemo(
     () => ({
       store_id: STORE_ID,
       entrega,
-      ...(entrega === "recoger" && franja ? { franja } : {}),
+      ...(franja ? { franja } : {}),
       items: itemsServidor,
       cliente: {
         nombre: nombre.trim(),
         apellidos: apellidos.trim(),
         email: email.trim(),
         telefono: telefono.trim(),
-        ...(entrega === "envio"
-          ? { direccion: direccion.trim(), codigo_postal: cp, ciudad: ciudad.trim() }
-          : {}),
       },
     }),
-    [entrega, franja, itemsServidor, nombre, apellidos, email, telefono, direccion, cp, ciudad],
+    [franja, itemsServidor, nombre, apellidos, email, telefono],
   );
 
-  // Presupuesto: solo depende de cesta, entrega, franja y CP (no de nombre, email…).
+  // Presupuesto: solo depende de cesta y franja (no de nombre, email…).
   const datosRef = useRef(datosBase);
   datosRef.current = datosBase;
   useEffect(() => {
     if (step !== "checkout" || cart.length === 0) return;
-    if (entrega === "envio" && !cpCompleto) {
-      setPresupuesto(null);
-      setPresupuestoError(null);
-      return;
-    }
     let active = true;
     setCargandoPresupuesto(true);
     const t = setTimeout(async () => {
@@ -371,9 +344,7 @@ function WebConfigura() {
       active = false;
       clearTimeout(t);
     };
-  }, [step, itemsServidor, entrega, franja, cp, cpCompleto, quoteKey, cart.length]);
-
-  const fechaEnvioActual = entrega === "envio" ? (presupuesto?.fecha_envio ?? null) : null;
+  }, [step, itemsServidor, franja, quoteKey, cart.length]);
 
   const itemPrecio = useMemo(() => {
     if (!format || !formato) return 0;
@@ -393,10 +364,7 @@ function WebConfigura() {
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const telOk = /^[+0-9][0-9\s]{7,}$/.test(telefono.trim());
   const clienteOk = nombre.trim().length > 1 && apellidos.trim().length > 1 && emailOk && telOk;
-  const entregaOk =
-    entrega === "recoger"
-      ? !!franja
-      : direccion.trim().length > 3 && /^[0-9]{5}$/.test(codigoPostal.trim()) && ciudad.trim().length > 1;
+  const entregaOk = !!franja;
   const puedePagar =
     !sending &&
     cart.length > 0 &&
@@ -495,9 +463,6 @@ function WebConfigura() {
       condiciones_version: config.condiciones_version,
       acepta_comercial: aceptaComercial,
       total_esperado: presupuesto.total,
-      ...(entrega === "envio" && presupuesto.fecha_envio
-        ? { fecha_envio_esperada: presupuesto.fecha_envio }
-        : {}),
     };
     // Pasarela (T-014, T-024): si hay un pedido guardado, primero se pregunta al servidor qué pasa con él
     // (checkout-local.ts, prepararPago). Mismo pedido pendiente y misma cesta → solo un intento nuevo.
@@ -532,26 +497,12 @@ function WebConfigura() {
       clearCart();
       setDone({
         numero: r.numero,
-        entrega,
         franja: r.franja_recogida ?? franja,
-        fecha_envio: r.fecha_envio,
       });
       return;
     }
     setError(mensajeError(r));
     switch (r.error) {
-      case "fecha_envio_actualizada":
-        setPresupuesto((p) =>
-          p
-            ? {
-                ...p,
-                fecha_envio: (r.fecha_envio as string) ?? p.fecha_envio,
-                plazo_cancelacion: (r.plazo_cancelacion as string) ?? p.plazo_cancelacion,
-                puede_cancelar: r.puede_cancelar !== undefined ? !!r.puede_cancelar : p.puede_cancelar,
-              }
-            : p,
-        );
-        break;
       case "precio_actualizado":
         setQuoteKey((k) => k + 1);
         break;
@@ -580,9 +531,6 @@ function WebConfigura() {
     setError(mensajePago(e));
     if (ERRORES_PEDIDO_NUEVO.includes(e.error)) olvidarPedido(almacenLocal(), "configura", Date.now());
     switch (e.error) {
-      case "fecha_envio_actualizada":
-        setQuoteKey((k) => k + 1);
-        break;
       case "franja_completa":
       case "franja_no_valida":
         setFranja(null);
@@ -605,13 +553,9 @@ function WebConfigura() {
         ) : (
           <p className="text-2xl font-black">Pedido recibido, pendiente de pago</p>
         )}
-        {done.entrega === "recoger" && done.franja ? (
+        {done.franja ? (
           <p className="max-w-xs text-lg font-bold">
             Recógelo el {diaLabel(done.franja)} a las {horaLabel(done.franja)} en {STORE_NAME} 🍰
-          </p>
-        ) : done.fecha_envio ? (
-          <p className="max-w-xs text-lg font-bold">
-            Tu pedido saldrá el {fechaEnvioLabel(done.fecha_envio)} 🚚
           </p>
         ) : null}
         <button
@@ -799,86 +743,38 @@ function WebConfigura() {
                 MODO PRUEBAS — no se cobra
               </p>
             )}
-            <h1 className="mb-4 text-3xl font-black leading-tight">¿Cómo lo recibes?</h1>
-            <div className="mb-6 grid grid-cols-2 gap-3">
-              {(
-                [
-                  { v: "recoger" as Entrega, label: "Recoger en tienda", emoji: "🏪" },
-                  { v: "envio" as Entrega, label: "Envío a domicilio", emoji: "🚚" },
-                ]
-              ).map((o) => {
-                const disabled = o.v === "envio" && hayShake;
-                return (
-                  <button
-                    key={o.v}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => setEntrega(o.v)}
-                    className={`card-soft p-4 text-left ${entrega === o.v ? "card-selected animate-pop" : ""} ${disabled ? "opacity-40" : ""}`}
-                  >
-                    <span className="block text-3xl">{o.emoji}</span>
-                    <span className="mt-1 block text-base font-black leading-tight">{o.label}</span>
-                    {disabled && (
-                      <span className="mt-1 block text-xs font-bold text-muted-foreground">
-                        El cake shake solo se puede recoger en tienda
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {entrega === "recoger" ? (
-              <section className="mb-6">
-                <h2 className="text-xl font-black">{STORE_NAME}</h2>
-                <p className="mb-3 text-sm font-bold text-muted-foreground">Elige tu franja de recogida</p>
-                {franjas.length === 0 && (
-                  <p className="font-bold text-muted-foreground">Cargando franjas…</p>
-                )}
-                <div className="space-y-4">
-                  {Object.entries(franjasPorDia).map(([dia, items]) => (
-                    <div key={dia}>
-                      <p className="mb-2 text-sm font-black">{dia}</p>
-                      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
-                        {items.map((f) => {
-                          const disabled = f.libres < numTartas;
-                          const selected = franja === f.franja;
-                          return (
-                            <button
-                              key={f.franja}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => setFranja(f.franja)}
-                              className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border"} ${disabled ? "opacity-30" : ""}`}
-                            >
-                              {horaLabel(f.franja)}
-                            </button>
-                          );
-                        })}
-                      </div>
+            <h1 className="mb-4 text-3xl font-black leading-tight">Recogida en tienda</h1>
+            <section className="mb-6">
+              <h2 className="text-xl font-black">{STORE_NAME}</h2>
+              <p className="mb-3 text-sm font-bold text-muted-foreground">Elige tu franja de recogida</p>
+              {franjas.length === 0 && (
+                <p className="font-bold text-muted-foreground">Cargando franjas…</p>
+              )}
+              <div className="space-y-4">
+                {Object.entries(franjasPorDia).map(([dia, items]) => (
+                  <div key={dia}>
+                    <p className="mb-2 text-sm font-black">{dia}</p>
+                    <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+                      {items.map((f) => {
+                        const disabled = f.libres < numTartas;
+                        const selected = franja === f.franja;
+                        return (
+                          <button
+                            key={f.franja}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => setFranja(f.franja)}
+                            className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border"} ${disabled ? "opacity-30" : ""}`}
+                          >
+                            {horaLabel(f.franja)}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              </section>
-            ) : (
-              <section className="mb-6 grid gap-3">
-                {fechaEnvioActual && (
-                  <div className="card-soft border-2 border-primary bg-accent p-4">
-                    <p className="text-lg font-black leading-snug">
-                      📦 Tu pedido saldrá el {fechaEnvioLabel(fechaEnvioActual)}
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-muted-foreground">
-                      Enviamos los miércoles y los jueves. Transporte en frío en 24h.
-                    </p>
                   </div>
-                )}
-                <Field label="Dirección" value={direccion} onChange={setDireccion} />
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Código postal" value={codigoPostal} onChange={setCodigoPostal} />
-                  <Field label="Ciudad" value={ciudad} onChange={setCiudad} />
-                </div>
-              </section>
-            )}
+                ))}
+              </div>
+            </section>
 
             <h2 className="mb-3 text-xl font-black">Tus datos</h2>
             <div className="grid gap-3">
@@ -899,12 +795,6 @@ function WebConfigura() {
                 <span>Productos</span>
                 <span>{presupuesto ? euro(presupuesto.subtotal) : "—"}</span>
               </div>
-              {entrega === "envio" && (
-                <div className="flex justify-between text-base font-bold">
-                  <span>Envío</span>
-                  <span>{presupuesto ? euro(presupuesto.envio) : "—"}</span>
-                </div>
-              )}
               <hr className="border-border" />
               <div className="flex justify-between text-lg font-black">
                 <span>Total (IVA incluido)</span>
@@ -951,7 +841,7 @@ function WebConfigura() {
               </p>
             )}
 
-            {presupuesto && (entrega === "envio" || franja) && (
+            {presupuesto && franja && (
               <p className="mt-4 text-xs font-bold text-muted-foreground">
                 {presupuesto.puede_cancelar && presupuesto.plazo_cancelacion
                   ? `Producto fresco y hecho a tu gusto: no tiene derecho de desistimiento. Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.`

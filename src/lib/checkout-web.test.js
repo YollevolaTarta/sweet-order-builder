@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from "bun:test";
 
 const rpc = mock(async (_name, _args) => ({ data: null, error: null }));
 mock.module("@/lib/supabase-yllt", () => ({ supabaseYLLT: { rpc } }));
-const { cargarCampana, pedirPresupuesto, confirmarPedido, fechaEnvioLabel, plazoLabel, mensajeError } = await import("./checkout-web");
+const { cargarCampana, pedirPresupuesto, confirmarPedido, fechaEnvioLabel, plazoLabel, mensajeError, mensajePago, ERRORES_PEDIDO_NUEVO } = await import("./checkout-web");
 
 beforeEach(() => rpc.mockReset());
 
@@ -76,4 +76,10 @@ test("M54: mensajes de kits", () => {
   expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 1 })).toBe("Solo queda 1 kit.");
   expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 3 })).toBe("Solo quedan 3 kits.");
   expect(mensajeError({ ok: false, error: "campana_agotada", disponibles: 0 })).toBe("Se han agotado los kits.");
+});
+
+test("M55: la carta es solo recogida (mensajes y pedido de envío antiguo → pedido nuevo)", () => {
+  expect(mensajeError({ ok: false, error: "envio_solo_kit" })).toBe("Los productos de la tienda son solo para recoger en tienda.");
+  expect(ERRORES_PEDIDO_NUEVO).toContain("envio_no_disponible");
+  expect(mensajePago({ ok: false, error: "envio_no_disponible" })).toBe("No hemos podido abrir el pago de este pedido. Vuelve a hacer el pedido.");
 });

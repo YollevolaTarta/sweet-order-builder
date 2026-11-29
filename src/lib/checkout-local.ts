@@ -34,7 +34,8 @@ const MAX_KITS = 30; // kits de la campaña (M54); el cupo real lo da el servido
 const MAX_TARTAS_KIT = 10; // solo validación local; el servidor exige exactamente tartas_por_kit
 
 export type Origen = "configura" | "diciembre";
-export type Entrega = "recoger" | "envio";
+/** M55: la carta de tienda es solo recogida (el envío solo existe para el kit de /web/diciembre). */
+export type Entrega = "recoger";
 export type Paso = "cesta" | "checkout";
 
 /** Pedido creado por el servidor. En localStorage solo va `id`; `huella` se lee de esta pestaña. */
@@ -167,7 +168,10 @@ function itemValido(v: unknown): v is CartItem {
 function leerConfigura(v: unknown, ahora: number): SeccionConfigura | null {
   if (!esObj(v) || !vigente(v["creado"], ahora) || !Array.isArray(v["cesta"])) return null;
   const cesta = v["cesta"].filter(itemValido).slice(0, MAX_ITEMS);
-  const entrega = v["entrega"] === "recoger" || v["entrega"] === "envio" ? v["entrega"] : null;
+  // M55: la carta de tienda es solo recogida. Una sección guardada con envío (de antes de la M55) no es
+  // compatible: se descarta entera, sin consultar ni reutilizar su pedido (la base no se toca).
+  if (v["entrega"] === "envio") return null;
+  const entrega: Entrega | null = v["entrega"] === "recoger" ? "recoger" : null;
   const franja =
     typeof v["franja"] === "string" && v["franja"].length <= 40 && !Number.isNaN(Date.parse(v["franja"]))
       ? v["franja"]

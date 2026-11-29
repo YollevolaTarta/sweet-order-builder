@@ -17,7 +17,7 @@ export const Route = createFileRoute("/web/recetas")({
       { property: "og:title", content: "Recetas y promociones — Yo Llevo la Tarta" },
       {
         property: "og:description",
-        content: "Elige una receta o un pack y pídelo para recoger o a domicilio.",
+        content: "Elige una receta o un pack y pídelo para recoger en tienda.",
       },
     ],
   }),
