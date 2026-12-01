@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { conTiendaAbierta } from "@/components/solo-tienda-abierta";
 import { euro } from "@/lib/menu";
 import { packRecetas } from "@/components/configurator-parts";
 import { useWebOrder } from "@/lib/web-order";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/web/")({
       },
     ],
   }),
-  component: WebLanding,
+  component: conTiendaAbierta(WebLanding),
 });
 
 function WebLanding() {

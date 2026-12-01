@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { conTiendaAbierta } from "@/components/solo-tienda-abierta";
 import { useState } from "react";
 import { euro } from "@/lib/menu";
 import { CatalogoPicker, LiquidoPicker, Swatch } from "@/components/configurator-parts";
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/web/recetas")({
       },
     ],
   }),
-  component: WebRecetas,
+  component: conTiendaAbierta(WebRecetas),
 });
 
 function WebRecetas() {

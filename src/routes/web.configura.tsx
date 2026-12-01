@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { conTiendaAbierta } from "@/components/solo-tienda-abierta";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cargarConfigWeb,
@@ -71,7 +72,7 @@ export const Route = createFileRoute("/web/configura")({
       },
     ],
   }),
-  component: WebConfigura,
+  component: conTiendaAbierta(WebConfigura),
 });
 
 type Step = "formato" | "liquido" | "catalogo" | "crema" | "toppings" | "resumen" | "cesta" | "checkout";

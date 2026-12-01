@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { conTiendaAbierta } from "@/components/solo-tienda-abierta";
 import { useEffect, useMemo, useState } from "react";
 import {
   supabaseYLLT,
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
-  component: Configurator,
+  component: conTiendaAbierta(Configurator),
 });
 
 type Step =
