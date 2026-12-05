@@ -73,6 +73,16 @@
   --color-yllt-naranja: var(--yllt-naranja);
   --color-yllt-naranja-foreground: var(--yllt-naranja-foreground);
   --color-yllt-rosa: var(--yllt-rosa);
+  /* B5 · /web/diciembre (B5_entrega_v1, especificaciones §2). Solo los usa esa página. */
+  --color-dic-rosa: #F8B6CD;
+  --color-dic-rosa-claro: #FDE4EC;
+  --color-dic-naranja: #FF4814;
+  --color-dic-naranja-pulsado: #D93A0E;
+  --color-dic-marron: #4A1C12;
+  --color-dic-desactivado: #EFE3E6;
+  --color-dic-gris: #F6F1F2;
+  --color-dic-error: #C4210A;
+  --font-cooper: "Cooper Nouveau", Georgia, serif;
   --font-sans: "Inter", system-ui, sans-serif;
   --font-display: "Corben", Georgia, serif;
   --shadow-card: var(--shadow-card);
@@ -172,4 +182,42 @@
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
+}
+
+/* ---------- B5 · /web/diciembre (B5_entrega_v1). Todo limitado a la clase .dic ---------- */
+@font-face {
+  font-family: "Cooper Nouveau";
+  src: url("/fonts/cooper-nouveau-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.dic {
+  font-family: "Corben", Georgia, serif;
+  font-variant-ligatures: none;
+  color: var(--color-dic-marron);
+}
+.dic .tit-rosa { text-shadow: 3px 3px 0 #FF4814; color: var(--color-dic-rosa-claro); }
+.dic .tit-naranja { text-shadow: 2px 2px 0 #F8B6CD; color: var(--color-dic-rosa-claro); }
+@media (min-width: 1024px) {
+  .dic .tit-rosa { text-shadow: 5px 5px 0 #FF4814; }
+  .dic .tit-naranja { text-shadow: 3px 3px 0 #F8B6CD; }
+}
+
+@keyframes dic-salto { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes dic-pulso { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes dic-temblor { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes dic-vuela { from { opacity: 0; transform: translateY(-14px) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes dic-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes dic-esqueleto { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.dic .anim-salto { animation: dic-salto 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.dic .anim-pulso { animation: dic-pulso 0.6s ease-in-out; }
+.dic .anim-temblor { animation: dic-temblor 0.2s linear; }
+.dic .anim-vuela { animation: dic-vuela 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dic .anim-toast { animation: dic-toast-in 0.2s ease-out; }
+.dic .anim-esqueleto { animation: dic-esqueleto 1.2s ease-in-out infinite; }
+.dic { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  .dic *, .dic *::before, .dic *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

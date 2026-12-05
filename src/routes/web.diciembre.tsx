@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   cargarCampana, cargarConfigWeb, confirmarPedido, consultarEstadoPago, ERRORES_PEDIDO_NUEVO, fechaEnvioLabel,
   guardarPago, irAPagar, mensajeError, mensajePago, pedirPresupuesto, plazoLabel,
@@ -11,64 +10,53 @@ import {
   leerDatos, leerLocal, olvidarPedido, prepararPago,
 } from "@/lib/checkout-local";
 import { MAX_KITS, type Kit, contar, itemCampana, quitar, restaurarKits, sumar, todosCompletos } from "@/lib/kit-casa";
-import { STORE_ID, euro } from "@/lib/menu";
+import { STORE_ID } from "@/lib/menu";
 import { track } from "@/lib/meta-pixel";
+// T-031 (B5): diseño aprobado B5_entrega_v1. La lógica de la página (carga, selección, persistencia T-024,
+// presupuesto, pedido, pago Redsys y eventos de Meta) es la de siempre; cambia solo la presentación.
+import { RECURSOS, recetaVisual, partirNombre } from "@/lib/diciembre-contenido";
+import { Boton, eur, fechaCorta, horaCorta, irA } from "@/components/diciembre/piezas";
+import { BarraMovil, Tablero, type EstadoTablero } from "@/components/diciembre/tablero";
+import { KitCompra, TituloCompra } from "@/components/diciembre/compra";
+import { InfoAlimentaria } from "@/components/diciembre/info-alimentaria";
+import {
+  Cabecera, CabeceraCompra, Caja, ComoSeJuega, FranjaAviso, FranjaConfianza, HechoPorNosotros, Hero, NoDisponible,
+  SeccionElige, SeccionFinal, Pie, type DatosPagina,
+} from "@/components/diciembre/secciones";
 
+// Título y descripción para compartir (F-11): texto fijo aprobado, con los valores revisados al publicar.
+// La imagen necesita la dirección completa del dominio definitivo (B7): se ajusta al publicar.
+const TITULO = "Yo Llevo la Tarta en Casa · Elige tus tartas y móntalas tú";
+const DESCRIPCION = "Kit para montar 4 tartas en vaso en casa, sin horno. 39,90 € con IVA y envío en frío a la península incluidos. Edición limitada, pedidos hasta el 16 de diciembre.";
 export const Route = createFileRoute("/web/diciembre")({
-  head: () => ({ meta: [
-    { title: "Plan Yo Llevo la Tarta en Casa — Yo Llevo la Tarta" },
-    { name: "description", content: "Kit para montar 4 tartas en casa, a elegir entre 6 recetas. Envío incluido a España peninsular el 17 de diciembre de 2026." },
-    { property: "og:title", content: "Plan Yo Llevo la Tarta en Casa — Yo Llevo la Tarta" },
-    { property: "og:description", content: "Kit para montar 4 tartas en casa, a elegir entre 6 recetas. Envío incluido a España peninsular el 17 de diciembre de 2026." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: TITULO },
+      { name: "description", content: DESCRIPCION },
+      { property: "og:title", content: TITULO },
+      { property: "og:description", content: DESCRIPCION },
+      { property: "og:type", content: "website" },
+      { property: "og:image", content: RECURSOS.compartir },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Tartas en vaso de Yo Llevo la Tarta con el título «Yo Llevo la Tarta en Casa: elige tus tartas y móntalas tú»" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "preload", href: "/fonts/cooper-nouveau-regular.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" }],
+  }),
   component: Diciembre,
 });
 
 const CODIGO = "diciembre-2026";
 const CAMPOS = [
-  { key: "nombre", label: "Nombre", type: "text", autoComplete: "given-name" },
-  { key: "apellidos", label: "Apellidos", type: "text", autoComplete: "family-name" },
-  { key: "email", label: "Email", type: "email", autoComplete: "email" },
-  { key: "telefono", label: "Teléfono", type: "tel", autoComplete: "tel" },
-  { key: "direccion", label: "Dirección", type: "text", autoComplete: "street-address" },
-  { key: "codigo_postal", label: "Código postal", type: "text", autoComplete: "postal-code" },
-  { key: "ciudad", label: "Ciudad", type: "text", autoComplete: "address-level2" },
+  { key: "nombre", label: "Nombre", type: "text", autoComplete: "given-name", ejemplo: "Ane" },
+  { key: "apellidos", label: "Apellidos", type: "text", autoComplete: "family-name", ejemplo: "Etxeberria" },
+  { key: "email", label: "Email", type: "email", autoComplete: "email", ejemplo: "ane@correo.com" },
+  { key: "telefono", label: "Teléfono", type: "tel", autoComplete: "tel", ejemplo: "600 000 000" },
+  { key: "direccion", label: "Dirección", type: "text", autoComplete: "street-address", ejemplo: "Calle, número, piso" },
+  { key: "codigo_postal", label: "Código postal", type: "text", autoComplete: "postal-code", ejemplo: "48001" },
+  { key: "ciudad", label: "Ciudad", type: "text", autoComplete: "address-level2", ejemplo: "Bilbao" },
 ] as const;
-
-function CondicionesCampana() {
-  return (
-    <section className="space-y-3 text-sm leading-relaxed">
-      <h2 className="text-xl font-bold">Condiciones de la campaña de diciembre</h2>
-      <p>Estas condiciones se aplican a «Plan Yo Llevo la Tarta en Casa» y forman parte de nuestras <a href="/condiciones#campanas" target="_blank" rel="noopener" className="underline">Condiciones de compra</a>. Donde digan algo distinto, mandan estas.</p>
-      <ul className="list-disc space-y-3 pl-5">
-        <li><strong>Qué compras:</strong> un kit para montar en casa 4 tartas, que eliges entre las 6 recetas; puedes repetir receta.
-          <ul className="mt-2 list-[circle] space-y-1 pl-5">
-            <li>Incluye los ingredientes de las 4 tartas (crumble, crema base y topping), separados y etiquetados, 8 mangas pasteleras (2 por tarta) y 4 vasos.</li>
-            <li>No incluye tartas montadas.</li>
-            <li>Tendrás las instrucciones de montaje disponibles en la página de venta de los planes.</li>
-          </ul>
-        </li>
-        <li><strong>Precio:</strong> 39,90 € por kit, IVA y envío refrigerado incluidos. Puedes comprar varios kits, cada uno con sus tartas.</li>
-        <li><strong>Solo envío a domicilio</strong>, en España peninsular. No hay recogida en tienda.</li>
-        <li><strong>Envío y entrega:</strong>
-          <ul className="mt-2 list-[circle] space-y-1 pl-5">
-            <li>Cada kit es una expedición independiente; si compras varios, pueden llegar por separado.</li>
-            <li>Todos salen el jueves 17 de diciembre de 2026 con SEUR.</li>
-            <li>Entrega prevista el viernes 18 de diciembre antes de las 13:30. No se puede elegir otro día.</li>
-          </ul>
-        </li>
-        <li><strong>Unidades limitadas:</strong> 30 kits en total. La venta se cierra el 16 de diciembre de 2026 a las 16:00 (hora peninsular), o antes si se agotan. El pedido solo queda confirmado cuando se completa el pago.</li>
-        <li><strong>Cancelación:</strong> gratis hasta el 16 de diciembre de 2026 a las 16:00. Escríbenos a rrss.yollevolatarta@gmail.com con tu número de pedido. Se cancela el pedido completo, con todos sus kits, y te devolvemos el importe íntegro, envío incluido, por el mismo medio de pago y en un máximo de 14 días. Después ya no se puede cancelar: es un producto perecedero preparado para una única expedición.</li>
-        <li><strong>Al recibirlo:</strong> guárdalo en la nevera nada más llegar y sigue las instrucciones de montaje de la página de venta de los planes.</li>
-        <li><strong>Si no se puede entregar</strong> porque no hay nadie o la dirección o el teléfono son incorrectos, no hay reembolso ni reenvío.</li>
-        <li><strong>Si llega dañado, incompleto o en mal estado,</strong> avísanos en las 24 horas siguientes a la entrega, en rrss.yollevolatarta@gmail.com, con el número de pedido y fotos del producto y del embalaje. Si la causa es nuestra o del transportista, te lo reponemos si es posible o te devolvemos el importe de lo afectado.</li>
-      </ul>
-      <p><a href="/condiciones#campanas" target="_blank" rel="noopener" className="underline">Ver condiciones de la campaña</a></p>
-    </section>
-  );
-}
 
 function Diciembre() {
   const [campana, setCampana] = useState<Campana | null>(null);
@@ -78,6 +66,11 @@ function Diciembre() {
   const [noDisponible, setNoDisponible] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const [compra, setCompra] = useState(false);
+  // T-031 (F-01): estado de PANTALLA, no de selección. «compra» sigue significando «compra iniciada» (y se
+  // guarda como siempre, T-024). Por defecto «compra»: si la compra está iniciada (o se recupera al volver de
+  // Redsys), se ve la compra; «←» solo cambia de pantalla y no borra nada.
+  const [vista, setVista] = useState<"landing" | "compra">("compra");
+  const [info, setInfo] = useState<{ abierta: boolean; receta: number | null }>({ abierta: false, receta: null });
   // M54: un kit por elemento, con las receta_id elegidas (el servidor valida la elección y fija el precio).
   const [kits, setKits] = useState<Kit[]>([[]]);
   const cantidad = kits.length;
@@ -297,120 +290,174 @@ function Diciembre() {
     if (["campana_agotada", "campana_cerrada", "fecha_envio_actualizada"].includes(e.error)) setQuoteKey((k) => k + 1);
   }
 
-  if (loading) return <main className="mx-auto w-full max-w-2xl px-5 py-12"><p role="status" className="text-muted-foreground">Cargando campaña…</p></main>;
-  if (noDisponible) return <main className="px-5 py-12"><h1 className="text-2xl font-bold">Campaña no disponible</h1></main>;
-  if (loadError || !campana || !config) return <main className="mx-auto w-full max-w-2xl space-y-4 px-5 py-12"><p role="alert">{loadError ?? mensajeError({ ok: false, error: "red" })}</p><Button onClick={() => setLoadKey((k) => k + 1)}>Reintentar</Button></main>;
 
-  if (done) return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-      {done.numero ? <>
-        <p className="text-lg font-bold text-muted-foreground">Tu pedido es el</p>
-        <div className="flex items-center gap-4">
-          <img src="/brand/yllt-sello.png" alt="" aria-hidden="true" className="h-14 w-14 object-contain" />
-          <p className="animate-pop font-display text-7xl font-bold text-yllt-naranja">{done.numero}</p>
-        </div>
-      </> : <p className="text-2xl font-black">Pedido recibido, pendiente de pago</p>}
-      <p className="text-xl font-bold">Total (IVA incluido): {euro(done.total)}</p>
-      {done.fecha_envio && <p className="max-w-sm text-lg font-bold">Tu pedido saldrá el {fechaEnvioLabel(done.fecha_envio)} con SEUR.</p>}
-      <p className="max-w-sm">Entrega prevista el viernes 18 de diciembre antes de las 13:30.</p>
-      {done.puede_cancelar && done.plazo_cancelacion ? <p className="max-w-sm text-sm text-muted-foreground">Puedes cancelarlo gratis hasta el {plazoLabel(done.plazo_cancelacion)}. Escríbenos a rrss.yollevolatarta@gmail.com con tu número de pedido.</p> : <p className="max-w-sm text-sm text-muted-foreground">Este pedido ya no se puede cancelar.</p>}
-      {done.pago_simulado && <p className="rounded-lg bg-warn-soft px-4 py-3 font-bold">MODO PRUEBAS — no se cobra</p>}
-      <Button asChild className="mt-6 h-auto rounded-full px-8 py-4 text-lg font-extrabold"><Link to="/web">Volver al inicio</Link></Button>
-    </main>
+  // T-031 (F-01): «Lo quiero» hace exactamente lo que hacía «Elegir mis tartas» y después enseña la compra.
+  function iniciarCompra() {
+    if (!comprable) return;
+    if (!compra) {
+      track("InitiateCheckout", { content_ids: [CODIGO], content_type: "product", num_items: kits.length, currency: "EUR" });
+      setCompra(true); setAceptaCondiciones(false); setAceptaComercial(false);
+    }
+    setVista("compra");
+    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+  }
+  function volverALaPagina() {
+    setVista("landing");
+    requestAnimationFrame(() => irA("elige"));
+  }
+  const abrirInfo = (receta: number | null) => setInfo({ abierta: true, receta });
+
+  if (noDisponible) return <NoDisponible />;
+
+  const tartas = campana?.tartas ?? [];
+  // Mientras carga (sin datos del servidor) los títulos usan 4 y 6 solo como marcador visual.
+  const d: DatosPagina = {
+    precio: campana ? campana.precio_pack : null,
+    n_tartas: campana?.tartas_por_kit || 4,
+    n_recetas: campana?.tartas.length || 6,
+    fecha_cierre: campana ? fechaCorta(campana.venta_hasta) : "",
+    hora_cierre: campana ? horaCorta(campana.venta_hasta) : "",
+    fecha_envio: campana ? fechaCorta(campana.fecha_envio) : "",
+  };
+  const estadoTablero: EstadoTablero = loading ? "cargando"
+    : (loadError || !campana || !config) ? "error"
+    : !comprable ? (campana.agotado ? "agotada" : "cerrada") : "ok";
+  const kit1 = kits[0] ?? [];
+  const nombreDe = (id: number) => { const t = tartas.find((x) => x.receta_id === id); return t ? partirNombre(t.nombre, t.crema) : { arriba: "", abajo: "" }; };
+  const modoPruebas = config?.pago_web_modo === "simulado";
+  const infoModal = <InfoAlimentaria abierta={info.abierta} recetaId={info.receta} tartas={tartas} onCerrar={() => setInfo((x) => ({ ...x, abierta: false }))} />;
+
+  if (done && campana) return (
+    <div className="dic min-h-dvh bg-dic-rosa">
+      {done.pago_simulado && <FranjaAviso>MODO PRUEBAS · este número solo se ve en pruebas</FranjaAviso>}
+      <main className="mx-auto flex w-full max-w-[560px] flex-col items-center px-4 py-8">
+        <img src={RECURSOS.logo} alt="Yo Llevo la Tarta" width={600} height={590} className="h-16 w-auto" />
+        <section className="mt-6 w-full rounded-[28px] bg-white px-5 py-7 text-center">
+          <h1 className="font-cooper text-[34px]">{done.numero ? "Pedido recibido" : "Pedido recibido, pendiente de pago"}</h1>
+          {done.numero && <><p className="mt-3 text-sm">Nº de pedido</p><p className="mt-1 font-cooper text-[52px] leading-none text-dic-naranja">{done.numero}</p></>}
+          <div className="mt-5 space-y-4 border-t border-dic-marron/12 pt-5 text-left">
+            {kits.map((k, i) => <div key={i}>
+              <div className="flex items-center justify-between"><p className="font-cooper text-xl">Kit {i + 1}</p><span className="rounded-full bg-dic-naranja px-3 py-1 text-xs text-dic-rosa-claro">{k.length}/{campana.tartas_por_kit} tartas</span></div>
+              <ul className="mt-2 space-y-1.5">
+                {[...new Set(k)].map((id) => <li key={id} className="flex items-center gap-2.5 text-[15px]">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: recetaVisual(id).solido }} />
+                  <span className="flex-1">{tartas.find((t) => t.receta_id === id)?.nombre}</span>{contar(k, id) > 1 && <span>×{contar(k, id)}</span>}
+                </li>)}
+              </ul>
+            </div>)}
+          </div>
+          <div className="mt-5 flex items-baseline justify-between border-t border-dic-marron/12 pt-4">
+            <p><span className="font-cooper text-2xl">Total</span> <span className="text-xs">IVA y envío incluidos</span></p>
+            <p className="font-cooper text-[34px]">{eur(done.total)}</p>
+          </div>
+          {done.fecha_envio && <p className="mt-2 text-left text-sm">Tu pedido saldrá el {fechaEnvioLabel(done.fecha_envio)} con SEUR.</p>}
+          <div className="mt-5 space-y-2 rounded-[16px] bg-dic-rosa-claro px-4 py-3 text-left text-sm">
+            <p>Entrega prevista el viernes 18 de diciembre antes de las 13:30.</p>
+            {done.puede_cancelar && done.plazo_cancelacion ? <p>Puedes cancelarlo gratis hasta el {plazoLabel(done.plazo_cancelacion)}. Escríbenos a rrss.yollevolatarta@gmail.com con tu número de pedido.</p> : <p>Este pedido ya no se puede cancelar.</p>}
+          </div>
+        </section>
+        <Link to="/web" className="mt-6 inline-flex h-[56px] items-center rounded-full bg-dic-naranja px-8 font-cooper text-[22px] text-dic-rosa-claro">Volver al inicio</Link>
+      </main>
+    </div>
   );
 
-  const expediciones = campana.packs_por_envio > 0 ? Math.ceil((presupuesto?.packs ?? cantidad) / campana.packs_por_envio) : 1;
-  return (
-    <main className="mx-auto w-full max-w-3xl px-5 pb-12 pt-5">
-      <div className="flex aspect-[16/9] items-center justify-center bg-yllt-rosa text-sm font-medium text-foreground" role="img" aria-label="Imagen de la campaña">Imagen de la campaña</div>
-      <section className="space-y-4 py-7">
-        <h1 className="text-3xl font-black leading-tight sm:text-4xl">{campana.nombre}</h1>
-        <p className="text-lg leading-relaxed">Kit para montar en casa: {campana.tartas_por_kit} tartas a elegir entre estas {campana.tartas.length} recetas, y puedes repetir. {euro(campana.precio_pack)} el kit con envío incluido. Sale el 17 de diciembre, con entrega prevista el 18 antes de las 13:30. Solo envío a España peninsular.</p>
-        {!comprable && <p role="status" className="rounded-lg bg-warn-soft px-4 py-4 text-xl font-bold">{campana.agotado ? "Campaña agotada" : "Campaña cerrada"}</p>}
-        {config.pago_web_modo === "simulado" && <p className="rounded-lg bg-warn-soft px-4 py-3 text-center font-black">MODO PRUEBAS — no se cobra</p>}
-      </section>
-      <section className="border-y border-border py-6">
-        <h2 className="mb-5 text-2xl font-bold">Las {campana.tartas.length} recetas</h2>
-        {!campana.alergenos_completos && <p role="status" className="mb-5 rounded-lg border border-warn bg-warn-soft px-4 py-4 font-bold">Información de alérgenos pendiente de confirmar</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {campana.tartas.map((t) => <article key={t.receta_id} className="rounded-lg border border-border bg-card p-4">
-            <h3 className="text-lg font-bold">{t.nombre}</h3>
-            <p className="mt-2 text-sm leading-relaxed">{t.descripcion}</p>
-            {t.alergenos.length > 0 && <ul aria-label={`Alérgenos de ${t.nombre}`} className="mt-3 flex flex-wrap gap-2">
-              {t.alergenos.map((a) => <li key={a.codigo} className="rounded border border-border bg-muted px-2 py-1 text-xs" title={a.nombre}><span className="font-bold">{a.sigla}</span> · {a.nombre}</li>)}
-            </ul>}
-          </article>)}
-        </div>
-        <div className="mt-6 space-y-3 text-sm leading-relaxed">
-          <h2 className="text-xl font-bold">Alérgenos</h2>
-          <p>Debajo de cada tarta tienes sus alérgenos: los de la crema, el topping y el crumble de galleta. Revísalos antes de elegir tus tartas.</p>
-          <p>Todas se elaboran en nuestro obrador, donde se manipulan gluten, frutos de cáscara, sésamo, leche y huevo. Pueden contener trazas de cualquiera de ellos. Si tienes una alergia o intolerancia, escríbenos a rrss.yollevolatarta@gmail.com antes de comprar.</p>
-        </div>
-      </section>
-      <div className="space-y-5 py-7">
-        <CondicionesCampana />
-        {comprable && !compra && <Button className="h-auto w-full rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90" onClick={() => { track("InitiateCheckout", { content_ids: [CODIGO], content_type: "product", num_items: kits.length, currency: "EUR" }); setCompra(true); setAceptaCondiciones(false); setAceptaComercial(false); requestAnimationFrame(() => document.getElementById("compra-diciembre")?.scrollIntoView({ block: "start" })); }}>Elegir mis tartas</Button>}
-      </div>
-      {comprable && compra && <section id="compra-diciembre" className="scroll-mt-5 border-t border-border pt-7">
-        {config.pago_web_modo === "simulado" && <p className="mb-5 rounded-lg bg-warn-soft px-4 py-3 text-center font-black">MODO PRUEBAS — no se cobra</p>}
-        <h2 className="mb-5 text-2xl font-black">Tu pedido</h2>
-        <form onSubmit={(e) => { e.preventDefault(); void confirmar(); }} className="space-y-6">
-          <fieldset disabled={sending} className="space-y-4">
-            <legend className="mb-1 text-xl font-bold">Elige tus tartas</legend>
-            <p className="text-sm">Cada kit lleva {tartasPorKit} tartas. Puedes repetir receta.</p>
-            {kits.map((kit, i) => <div key={i} className="rounded-lg border border-border bg-card p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-lg font-bold">Kit {i + 1}</h3>
-                <span className="text-sm font-bold tabular-nums">{kit.length}/{tartasPorKit} tartas</span>
+  const verCompra = !!campana && !!config && comprable && compra && vista === "compra";
+  const avisoSistema = campana && !loading && !comprable ? (campana.agotado ? "Campaña agotada" : "Campaña cerrada") : null;
+
+  if (verCompra && campana && config) {
+    const expediciones = campana.packs_por_envio > 0 ? Math.ceil((presupuesto?.packs ?? cantidad) / campana.packs_por_envio) : 1;
+    const primera = kits.flat()[0] ?? null;
+    return (
+      <div className="dic min-h-dvh bg-dic-rosa">
+        {modoPruebas && <FranjaAviso>MODO PRUEBAS — no se cobra</FranjaAviso>}
+        <CabeceraCompra onVolver={volverALaPagina} />
+        <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-6 lg:px-10 lg:pt-8">
+          <form onSubmit={(e) => { e.preventDefault(); void confirmar(); }} className="lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-8">
+            <div className="space-y-5">
+              <TituloCompra>Elige tus tartas</TituloCompra>
+              <fieldset disabled={sending} className="space-y-4">
+                <legend className="sr-only">Elige tus tartas</legend>
+                {kits.map((kit, i) => <KitCompra key={i} i={i} kit={kit} tartas={tartas} n={tartasPorKit} deshabilitado={sending}
+                  puedeQuitarKit={kits.length > 1} onQuitarKit={() => setKits((ks) => ks.filter((_, j) => j !== i))}
+                  onSumar={(id) => cambiarKit(i, (k) => sumar(k, id, tartasPorKit, orden))} onQuitar={(id) => cambiarKit(i, (k) => quitar(k, id))}
+                  onInfo={abrirInfo} />)}
+                {kits.length < Math.min(disponibilidad, MAX_KITS) && <div className="text-center">
+                  <button type="button" onClick={() => setKits((ks) => [...ks, []])} className="h-[52px] w-full rounded-full border-2 border-dashed border-dic-marron font-cooper text-[20px] lg:text-[22px]">+ Añadir otro kit</button>
+                  <p className="mt-2 text-sm">¿Uno para ti y otro para regalar?</p>
+                </div>}
+              </fieldset>
+              <TituloCompra>Tus datos y dirección de envío</TituloCompra>
+              <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4 sm:grid-cols-2 lg:rounded-[28px] lg:p-6">
+                <legend className="sr-only">Tus datos y dirección de envío</legend>
+                {CAMPOS.map((f) => <label key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}>
+                  <span className="mb-1.5 block text-[15px]">{f.label}</span>
+                  <input type={f.type} autoComplete={f.autoComplete} value={cliente[f.key]} required placeholder={f.ejemplo} inputMode={f.key === "codigo_postal" ? "numeric" : undefined}
+                    onChange={(e) => setCliente((c) => ({ ...c, [f.key]: e.target.value }))}
+                    className="h-12 w-full rounded-[12px] border-2 border-transparent bg-dic-rosa-claro px-4 text-base outline-none placeholder:text-dic-marron/40 focus:border-dic-marron focus:bg-white lg:h-[52px] lg:rounded-[14px]" />
+                </label>)}
+                <p className="text-xs sm:col-span-2">YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus derechos en la <a href="/privacidad" className="underline">Política de privacidad</a>.</p>
+              </fieldset>
+            </div>
+            <div className="mt-8 space-y-3 lg:sticky lg:top-28 lg:mt-0">
+              <h2 className="tit-rosa font-cooper text-[30px] lg:hidden">Resumen</h2>
+              <div aria-live="polite" className="rounded-[24px] bg-white p-5 shadow-[0_10px_30px_rgba(74,28,18,0.12)] lg:rounded-[28px]">
+                <h2 className="hidden font-cooper text-[30px] lg:block">Resumen</h2>
+                {!kitsCompletos ? <p role="status" className="py-2 text-[15px] font-bold lg:mt-3">Elige tus {tartasPorKit} tartas para ver el total</p> : <>
+                  <div className="flex justify-between gap-4 text-[15px] lg:mt-3"><span>Kit {tartasPorKit} tartas × {cantidad}</span><span>{presupuesto && quoteActual ? eur(presupuesto.subtotal) : "—"}</span></div>
+                  <div className="mt-2 flex justify-between gap-4 text-[15px]"><span>Envío en frío</span><span>{presupuesto && quoteActual ? (presupuesto.envio === 0 ? "Incluido" : eur(presupuesto.envio)) : "—"}</span></div>
+                  <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-dic-marron/12 pt-3">
+                    <span><span className="font-cooper text-2xl">Total</span> <span className="text-xs">IVA incluido</span></span>
+                    <span className="shrink-0 font-cooper text-[34px] lg:text-[40px]">{presupuesto && quoteActual ? eur(presupuesto.total) : "—"}</span>
+                  </div>
+                  {quoteLoading && <p className="mt-2 text-sm opacity-70">Calculando…</p>}
+                  {presupuesto && quoteActual && <>
+                    {presupuesto.fecha_envio && <p className="mt-2 text-sm">Tu pedido saldrá el {fechaEnvioLabel(presupuesto.fecha_envio)} con SEUR.</p>}
+                    {expediciones > 1 && <p className="mt-1 text-sm">Sale en {expediciones} expediciones, que pueden llegar por separado</p>}
+                  </>}
+                </>}
               </div>
-              <ul className="space-y-2">
-                {campana.tartas.map((t) => {
-                  const n = contar(kit, t.receta_id);
-                  return <li key={t.receta_id} className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold">{t.nombre}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <button type="button" aria-label={`Quitar ${t.nombre} del kit ${i + 1}`} disabled={n === 0} onClick={() => cambiarKit(i, (k) => quitar(k, t.receta_id))} className="h-10 w-10 rounded-full border-2 border-border text-lg font-black disabled:opacity-40">−</button>
-                      <span className="w-6 text-center font-bold tabular-nums" aria-label={`${n} de ${t.nombre}`}>{n}</span>
-                      <button type="button" aria-label={`Añadir ${t.nombre} al kit ${i + 1}`} disabled={kit.length >= tartasPorKit} onClick={() => cambiarKit(i, (k) => sumar(k, t.receta_id, tartasPorKit, orden))} className="h-10 w-10 rounded-full border-2 border-border text-lg font-black disabled:opacity-40">+</button>
-                    </span>
-                  </li>;
-                })}
-              </ul>
-              {kits.length > 1 && <Button type="button" variant="outline" className="mt-3" onClick={() => setKits((ks) => ks.filter((_, j) => j !== i))}>Quitar este kit</Button>}
-            </div>)}
-            {kits.length < Math.min(disponibilidad, MAX_KITS) && <Button type="button" variant="outline" onClick={() => setKits((ks) => [...ks, []])}>Añadir otro kit</Button>}
-          </fieldset>
-          {disponibilidad < 10 && <p className="font-bold">{disponibilidad === 1 ? "Queda 1 kit" : `Quedan ${disponibilidad} kits`}</p>}
-          {!kitsCompletos && <p role="status" className="text-sm font-bold">Elige {tartasPorKit} tartas en cada kit para ver el total.</p>}
-          <fieldset disabled={sending} className="grid gap-3 sm:grid-cols-2">
-            <legend className="mb-3 text-xl font-bold">Tus datos y dirección de envío</legend>
-            {CAMPOS.map((f) => <label key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}>
-              <span className="mb-1 block text-xs font-extrabold uppercase text-muted-foreground">{f.label}</span>
-              <input type={f.type} autoComplete={f.autoComplete} value={cliente[f.key]} required inputMode={f.key === "codigo_postal" ? "numeric" : undefined} onChange={(e) => setCliente((c) => ({ ...c, [f.key]: e.target.value }))} className="w-full rounded-2xl border-2 border-border bg-card px-4 py-3 text-base font-bold outline-none focus:border-primary" />
-            </label>)}
-          </fieldset>
-          <p className="text-[11px] text-muted-foreground">YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus derechos en la <a href="/privacidad" className="underline">Política de privacidad</a>.</p>
-          <div aria-live="polite" className="space-y-3 border-y border-border py-5">
-            <div className="flex justify-between gap-4 font-bold"><span>Productos</span><span>{presupuesto && quoteActual ? euro(presupuesto.subtotal) : "—"}</span></div>
-            <div className="flex justify-between gap-4 font-bold"><span>Envío</span><span>{presupuesto && quoteActual ? euro(presupuesto.envio) : "—"}</span></div>
-            <div className="flex justify-between gap-4 text-lg font-black"><span>Total (IVA incluido)</span><span className="shrink-0">{presupuesto && quoteActual ? euro(presupuesto.total) : "—"}</span></div>
-            {quoteLoading && <p className="text-sm text-muted-foreground">Calculando…</p>}
-            {presupuesto && quoteActual && <>
-              {presupuesto.fecha_envio && <p>Tu pedido saldrá el {fechaEnvioLabel(presupuesto.fecha_envio)} con SEUR.</p>}
-              {expediciones > 1 && <p>Sale en {expediciones} expediciones, que pueden llegar por separado</p>}
-            </>}
-          </div>
-          {quoteError && <div role="alert" className="space-y-3 text-destructive"><p>{quoteError}</p><Button type="button" variant="outline" onClick={() => setQuoteKey((k) => k + 1)}>Reintentar</Button></div>}
-          <div className="space-y-3">
-            <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={aceptaCondiciones} disabled={sending} onChange={(e) => setAceptaCondiciones(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-strong" /><span>{config.texto_casilla_condiciones}</span></label>
-            <label className="flex items-start gap-3 text-sm font-bold"><input type="checkbox" checked={aceptaComercial} disabled={sending} onChange={(e) => setAceptaComercial(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-strong" /><span>{config.texto_casilla_comercial}</span></label>
-          </div>
-          <CondicionesCampana />
-          {presupuesto && quoteActual && <p className="text-sm text-muted-foreground">{presupuesto.puede_cancelar && presupuesto.plazo_cancelacion ? `Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.` : "Una vez pagado, este pedido ya no se puede cancelar."}</p>}
-          {error && <p role="alert" className="font-bold text-destructive">{error}</p>}
-          <Button type="submit" disabled={!puedePagar} className="h-auto w-full rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90">{sending ? "Enviando…" : "Pagar ahora"}</Button>
-        </form>
-      </section>}
-    </main>
+              {quoteError && <div role="alert" className="space-y-3 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-dic-error"><p>{quoteError}</p><Boton variante="secundario" className="h-11 px-6 text-lg" onClick={() => setQuoteKey((k) => k + 1)}>Reintentar</Boton></div>}
+              <button type="button" onClick={() => abrirInfo(primera)} className="flex w-full items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-4 text-left">
+                <span><span className="block font-cooper text-[19px] leading-6">Revisa la información alimentaria de tu pedido</span><span className="mt-1 block text-[13px]">Ingredientes, alérgenos y trazas de cada tarta</span></span><span aria-hidden="true">→</span>
+              </button>
+              <label className="flex items-start gap-3 rounded-[16px] bg-white px-4 py-3.5 text-[14px]"><input type="checkbox" checked={aceptaCondiciones} disabled={sending} onChange={(e) => setAceptaCondiciones(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-dic-naranja" /><span>{config.texto_casilla_condiciones}</span></label>
+              <label className="flex items-start gap-3 rounded-[16px] bg-white px-4 py-3.5 text-[14px]"><input type="checkbox" checked={aceptaComercial} disabled={sending} onChange={(e) => setAceptaComercial(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-dic-naranja" /><span>{config.texto_casilla_comercial}</span></label>
+              <p className="px-1 text-xs"><a href="/condiciones#campanas" target="_blank" rel="noopener" className="underline">Ver condiciones de la campaña</a></p>
+              {presupuesto && quoteActual && <p className="px-1 text-sm">{presupuesto.puede_cancelar && presupuesto.plazo_cancelacion ? `Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.` : "Una vez pagado, este pedido ya no se puede cancelar."}</p>}
+              <Boton type="submit" disabled={!puedePagar} className="h-[58px] w-full text-[24px]">{sending ? "Enviando…" : "Pagar ahora"}</Boton>
+              <p className="text-center text-xs">El pago se hace en la página segura del banco.</p>
+              {error && <p role="alert" className="flex items-start gap-2 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-[14px] text-dic-error"><span aria-hidden="true" className="font-bold">!</span><span>{error}</span></p>}
+            </div>
+          </form>
+        </main>
+        {infoModal}
+      </div>
+    );
+  }
+
+  return (
+    <div className="dic bg-dic-rosa">
+      {avisoSistema && <FranjaAviso>{avisoSistema}</FranjaAviso>}
+      {modoPruebas && <FranjaAviso>MODO PRUEBAS — no se cobra</FranjaAviso>}
+      <Cabecera n={d.n_tartas} onElegir={() => irA("elige")} />
+      <main>
+        <Hero d={d} cargando={loading} onElegir={() => irA("elige")} />
+        <FranjaConfianza />
+        <SeccionElige d={d}>
+          <Tablero estado={estadoTablero} tartas={tartas} kit={kit1} tartasPorKit={tartasPorKit || d.n_tartas} precio={d.precio}
+            fechaEnvio={d.fecha_envio || null} fechaCierre={d.fecha_cierre || null} horaCierre={d.hora_cierre || null}
+            onSumar={(id) => cambiarKit(0, (k) => sumar(k, id, tartasPorKit, orden))} onQuitar={(id) => cambiarKit(0, (k) => quitar(k, id))}
+            onLoQuiero={iniciarCompra} onInfo={abrirInfo} onReintentar={() => setLoadKey((k) => k + 1)}
+            instagram={{ usuario: "@yollevolatarta", url: "https://www.instagram.com/yollevolatarta/" }} alergenosCompletos={campana?.alergenos_completos ?? true} />
+        </SeccionElige>
+        <Caja d={d} onElegir={() => irA("elige")} />
+        <ComoSeJuega d={d} />
+        <HechoPorNosotros />
+        <SeccionFinal d={d} onElegir={() => irA("elige")} onInfo={() => abrirInfo(null)} />
+      </main>
+      <Pie conBarra />
+      <BarraMovil estado={estadoTablero} kitLen={kit1.length} n={tartasPorKit || d.n_tartas} precio={d.precio} onLoQuiero={iniciarCompra} />
+      {infoModal}
+    </div>
   );
 }
