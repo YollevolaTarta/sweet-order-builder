@@ -44,7 +44,7 @@ const PALETTE = [
   "oklch(0.5 0.16 285)",
 ];
 
-const colorFor = (key: string) => {
+export const colorFor = (key: string) => {
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   return PALETTE[h % PALETTE.length]!;

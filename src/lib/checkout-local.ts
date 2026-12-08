@@ -33,7 +33,10 @@ const MAX_ITEMS = 50;
 const MAX_KITS = 30; // kits de la campaña (M54); el cupo real lo da el servidor
 const MAX_TARTAS_KIT = 10; // solo validación local; el servidor exige exactamente tartas_por_kit
 
-export type Origen = "configura" | "diciembre";
+/** A4: «kit» = /kit (motor de A3). Su cesta la guarda el motor (yllt_motor_v1); aquí solo el pedido creado.
+ *  A5: «recogida» = /recoger (motor de A3). Igual que el kit, más la franja y el paso. «configura» es la
+ *  sección de la página antigua /web/configura: ya no se escribe y /recoger la descarta al cargar. */
+export type Origen = "configura" | "diciembre" | "kit" | "recogida" | "qr";
 /** M55: la carta de tienda es solo recogida (el envío solo existe para el kit de /web/diciembre). */
 export type Entrega = "recoger";
 export type Paso = "cesta" | "checkout";
@@ -59,10 +62,22 @@ export type SeccionDiciembre = {
   pedido: PedidoLocal | null;
 };
 
+/** A4: pedido creado desde /kit (la cesta de kits la guarda el motor, sin datos personales). */
+export type SeccionKit = { creado: number; pedido: PedidoLocal | null };
+
+/** A6: /qr/<tienda>. Como el kit: la cesta la guarda el motor; aquí solo el pedido creado. */
+export type SeccionQr = { creado: number; pedido: PedidoLocal | null };
+
+/** A5: /recoger. La cesta la guarda el motor (yllt_motor_v1); aquí franja, paso y pedido creado. */
+export type SeccionRecogida = { creado: number; franja: string | null; paso: Paso | null; pedido: PedidoLocal | null };
+
 export type EstadoLocal = {
   v: 1;
   configura: SeccionConfigura | null;
   diciembre: SeccionDiciembre | null;
+  kit: SeccionKit | null;
+  recogida: SeccionRecogida | null;
+  qr: SeccionQr | null;
 };
 
 export const CAMPOS_CLIENTE = [
@@ -81,7 +96,16 @@ type EstadoDatos = {
   creado: number;
   configura: DatosCliente | null;
   diciembre: DatosCliente | null;
-  huellas: { configura: Huella | null; diciembre: Huella | null };
+  kit: DatosCliente | null;
+  recogida: DatosCliente | null;
+  qr: DatosCliente | null;
+  huellas: {
+    configura: Huella | null;
+    diciembre: Huella | null;
+    kit: Huella | null;
+    recogida: Huella | null;
+    qr: Huella | null;
+  };
 };
 
 type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -200,7 +224,24 @@ function leerDiciembre(v: unknown, ahora: number): SeccionDiciembre | null {
   return { creado: v["creado"], cantidad, selecciones, pedido };
 }
 
-const VACIO: EstadoLocal = { v: 1, configura: null, diciembre: null };
+function leerKit(v: unknown, ahora: number): SeccionKit | null {
+  if (!esObj(v) || !vigente(v["creado"], ahora)) return null;
+  const pedido = leerPedido(v["pedido"]);
+  return pedido ? { creado: v["creado"], pedido } : null;
+}
+
+const leerFranja = (v: unknown): string | null =>
+  typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? v : null;
+
+function leerRecogida(v: unknown, ahora: number): SeccionRecogida | null {
+  if (!esObj(v) || !vigente(v["creado"], ahora)) return null;
+  const franja = leerFranja(v["franja"]);
+  const paso = v["paso"] === "cesta" || v["paso"] === "checkout" ? v["paso"] : null;
+  const pedido = leerPedido(v["pedido"]);
+  return franja || paso || pedido ? { creado: v["creado"], franja, paso, pedido } : null;
+}
+
+const VACIO: EstadoLocal = { v: 1, configura: null, diciembre: null, kit: null, recogida: null, qr: null };
 
 /** Estado local ya validado. Lo caducado, de otra versión o corrupto se descarta (y se borra). */
 export function leerLocal(s: Almacen | null, ahora: number): EstadoLocal {
@@ -214,17 +255,24 @@ export function leerLocal(s: Almacen | null, ahora: number): EstadoLocal {
     v: 1,
     configura: leerConfigura(raw["configura"], ahora),
     diciembre: leerDiciembre(raw["diciembre"], ahora),
+    kit: leerKit(raw["kit"], ahora),
+    recogida: leerRecogida(raw["recogida"], ahora),
+    qr: leerKit(raw["qr"], ahora), // A6: misma forma que el kit (solo el pedido)
   };
   escribirLocal(s, estado); // reescribe sin lo descartado
   return estado;
 }
 
 function escribirLocal(s: Almacen | null, e: EstadoLocal): void {
-  if (!e.configura && !e.diciembre) return borrar(s, CLAVE_LOCAL);
+  if (!e.configura && !e.diciembre && !e.kit && !e.recogida && !e.qr) return borrar(s, CLAVE_LOCAL);
   // Del pedido solo se guarda el número interno (nunca la huella).
   const soloId = <T extends { pedido: PedidoLocal | null }>(x: T | null) =>
     x ? { ...x, pedido: x.pedido ? { id: x.pedido.id } : null } : null;
-  escribirJson(s, CLAVE_LOCAL, { v: 1, configura: soloId(e.configura), diciembre: soloId(e.diciembre) });
+  const salida: Record<string, unknown> = { v: 1, configura: soloId(e.configura), diciembre: soloId(e.diciembre) };
+  if (e.kit) salida["kit"] = soloId(e.kit); // sin la sección kit, igual que antes de A4
+  if (e.recogida) salida["recogida"] = soloId(e.recogida); // ídem antes de A5
+  if (e.qr) salida["qr"] = soloId(e.qr); // ídem antes de A6
+  escribirJson(s, CLAVE_LOCAL, salida);
 }
 
 type CambiosConfigura = Partial<Omit<SeccionConfigura, "creado">>;
@@ -246,10 +294,33 @@ export function guardarDiciembre(s: Almacen | null, cambios: CambiosDiciembre, a
   escribirLocal(s, { ...e, diciembre: nueva.cantidad === null && !nueva.pedido ? null : nueva });
 }
 
+/** A4: pedido creado desde /kit. Sin pedido no queda nada (la cesta la guarda el motor). */
+export function guardarKit(s: Almacen | null, cambios: { pedido: PedidoLocal | null }, ahora: number): void {
+  const e = leerLocal(s, ahora);
+  escribirLocal(s, { ...e, kit: cambios.pedido ? { creado: e.kit?.creado ?? ahora, pedido: cambios.pedido } : null });
+}
+
+/** A5: franja, paso y pedido de /recoger. Sin ninguno de los tres no queda nada (la cesta la guarda el motor). */
+export function guardarRecogida(s: Almacen | null, cambios: Partial<Omit<SeccionRecogida, "creado">>, ahora: number): void {
+  const e = leerLocal(s, ahora);
+  const previa: SeccionRecogida = e.recogida ?? { creado: ahora, franja: null, paso: null, pedido: null };
+  const nueva: SeccionRecogida = { ...previa, ...cambios };
+  escribirLocal(s, { ...e, recogida: nueva.franja || nueva.paso || nueva.pedido ? nueva : null });
+}
+
+/** A6: pedido creado desde el QR. Sin pedido no queda nada (la cesta la guarda el motor). */
+export function guardarQr(s: Almacen | null, cambios: { pedido: PedidoLocal | null }, ahora: number): void {
+  const e = leerLocal(s, ahora);
+  escribirLocal(s, { ...e, qr: cambios.pedido ? { creado: e.qr?.creado ?? ahora, pedido: cambios.pedido } : null });
+}
+
 /** Rompe el vínculo con el pedido guardado y conserva la cesta. */
 export function olvidarPedido(s: Almacen | null, origen: Origen, ahora: number): void {
   if (origen === "configura") guardarConfigura(s, { pedido: null }, ahora);
-  else guardarDiciembre(s, { pedido: null }, ahora);
+  else if (origen === "diciembre") guardarDiciembre(s, { pedido: null }, ahora);
+  else if (origen === "recogida") guardarRecogida(s, { pedido: null }, ahora);
+  else if (origen === "qr") guardarQr(s, { pedido: null }, ahora);
+  else guardarKit(s, { pedido: null }, ahora);
 }
 
 /** Borra todo lo de un origen (cesta, entrega, franja, cantidad, kits y pedido). */
@@ -262,7 +333,17 @@ export function borrarSeccion(s: Almacen | null, origen: Origen, ahora: number):
 export function borrarPorPedido(s: Almacen | null, pedidoId: number, ahora: number): Origen | null {
   const e = leerLocal(s, ahora);
   const origen: Origen | null =
-    e.configura?.pedido?.id === pedidoId ? "configura" : e.diciembre?.pedido?.id === pedidoId ? "diciembre" : null;
+    e.configura?.pedido?.id === pedidoId
+      ? "configura"
+      : e.diciembre?.pedido?.id === pedidoId
+        ? "diciembre"
+        : e.kit?.pedido?.id === pedidoId
+          ? "kit"
+          : e.recogida?.pedido?.id === pedidoId
+            ? "recogida"
+            : e.qr?.pedido?.id === pedidoId
+              ? "qr"
+              : null;
   if (origen) escribirLocal(s, { ...e, [origen]: null });
   return origen;
 }
@@ -272,6 +353,9 @@ export function olvidarPorPedido(s: Almacen | null, pedidoId: number, ahora: num
   const e = leerLocal(s, ahora);
   if (e.configura?.pedido?.id === pedidoId) guardarConfigura(s, { pedido: null }, ahora);
   if (e.diciembre?.pedido?.id === pedidoId) guardarDiciembre(s, { pedido: null }, ahora);
+  if (e.kit?.pedido?.id === pedidoId) guardarKit(s, { pedido: null }, ahora);
+  if (e.recogida?.pedido?.id === pedidoId) guardarRecogida(s, { pedido: null }, ahora);
+  if (e.qr?.pedido?.id === pedidoId) guardarQr(s, { pedido: null }, ahora);
 }
 
 // ---------- Datos personales (solo sessionStorage) ----------
@@ -305,12 +389,23 @@ function leerEstadoDatos(s: Almacen | null, ahora: number): EstadoDatos | null {
     creado: raw["creado"] as number,
     configura: limpiarCliente(raw["configura"]),
     diciembre: limpiarCliente(raw["diciembre"]),
-    huellas: { configura: leerHuellaRaw(h["configura"]), diciembre: leerHuellaRaw(h["diciembre"]) },
+    kit: limpiarCliente(raw["kit"]),
+    recogida: limpiarCliente(raw["recogida"]),
+    qr: limpiarCliente(raw["qr"]),
+    huellas: {
+      configura: leerHuellaRaw(h["configura"]),
+      diciembre: leerHuellaRaw(h["diciembre"]),
+      kit: leerHuellaRaw(h["kit"]),
+      recogida: leerHuellaRaw(h["recogida"]),
+      qr: leerHuellaRaw(h["qr"]),
+    },
   };
 }
 
 function escribirDatos(s: Almacen | null, e: EstadoDatos): void {
-  const vacio = !e.configura && !e.diciembre && !e.huellas.configura && !e.huellas.diciembre;
+  const vacio =
+    !e.configura && !e.diciembre && !e.kit && !e.recogida && !e.qr &&
+    !e.huellas.configura && !e.huellas.diciembre && !e.huellas.kit && !e.huellas.recogida && !e.huellas.qr;
   if (vacio) borrar(s, CLAVE_DATOS);
   else escribirJson(s, CLAVE_DATOS, e);
 }
@@ -320,7 +415,10 @@ const datosNuevos = (ahora: number): EstadoDatos => ({
   creado: ahora,
   configura: null,
   diciembre: null,
-  huellas: { configura: null, diciembre: null },
+  kit: null,
+  recogida: null,
+  qr: null,
+  huellas: { configura: null, diciembre: null, kit: null, recogida: null, qr: null },
 });
 
 /** Huella del pedido creado en esta pestaña (solo sessionStorage). */
@@ -444,7 +542,7 @@ export async function prepararPago<R extends RespuestaCrear>(
 ): Promise<ResultadoPreparar<R>> {
   const huella = await huellaDe(firma);
   const e = leerLocal(deps.local, deps.ahora());
-  const enLocal = (origen === "configura" ? e.configura?.pedido : e.diciembre?.pedido) ?? null;
+  const enLocal = e[origen]?.pedido ?? null;
   const guardado = enLocal ? { id: enLocal.id, huella: leerHuella(deps.sesion, origen, enLocal.id, deps.ahora()) } : null;
   const estado = guardado ? estadoDeRespuesta(await deps.consultar(guardado.id, email)) : null;
   const d = decidirAlPagar(guardado, huella, estado);
@@ -465,7 +563,10 @@ export async function prepararPago<R extends RespuestaCrear>(
   if (r.ok && r.pago === "pendiente" && typeof r.pedido_id === "number") {
     const pedido: PedidoLocal = { id: r.pedido_id, huella: null };
     if (origen === "configura") guardarConfigura(deps.local, { pedido }, deps.ahora());
-    else guardarDiciembre(deps.local, { pedido }, deps.ahora());
+    else if (origen === "diciembre") guardarDiciembre(deps.local, { pedido }, deps.ahora());
+    else if (origen === "recogida") guardarRecogida(deps.local, { pedido }, deps.ahora());
+    else if (origen === "qr") guardarQr(deps.local, { pedido }, deps.ahora());
+    else guardarKit(deps.local, { pedido }, deps.ahora());
     guardarHuella(deps.sesion, origen, huella ? { id: r.pedido_id, valor: huella } : null, deps.ahora());
     return { tipo: "pagar", pedidoId: r.pedido_id };
   }

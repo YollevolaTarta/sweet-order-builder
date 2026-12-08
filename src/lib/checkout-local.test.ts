@@ -191,7 +191,7 @@ describe("estructura y caducidad de yllt_checkout_v1", () => {
   test("caso 14 · JSON roto, otra versión o fecha del futuro → se descarta sin error", () => {
     const s = new Memoria();
     s.setItem(CLAVE_LOCAL, "{roto");
-    expect(leerLocal(s, T0)).toEqual({ v: 1, configura: null, diciembre: null });
+    expect(leerLocal(s, T0)).toEqual({ v: 1, configura: null, diciembre: null, kit: null, recogida: null, qr: null });
     expect(s.getItem(CLAVE_LOCAL)).toBeNull();
     s.setItem(CLAVE_LOCAL, JSON.stringify({ v: 2, configura: { creado: T0, cesta: [item("a")] } }));
     expect(leerLocal(s, T0).configura).toBeNull();
@@ -258,7 +258,7 @@ describe("estructura y caducidad de yllt_checkout_v1", () => {
   test("almacenamiento bloqueado o lleno: nunca rompe la web", () => {
     const s = new Rota();
     expect(() => guardarConfigura(s, { cesta: [item("a")] }, T0)).not.toThrow();
-    expect(leerLocal(s, T0)).toEqual({ v: 1, configura: null, diciembre: null });
+    expect(leerLocal(s, T0)).toEqual({ v: 1, configura: null, diciembre: null, kit: null, recogida: null, qr: null });
     expect(() => guardarDatos(s, "configura", { email: EMAIL }, T0)).not.toThrow();
     expect(leerDatos(s, "configura", T0)).toBeNull();
     expect(leerLocal(null, T0).configura).toBeNull();

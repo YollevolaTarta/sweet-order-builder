@@ -42,7 +42,9 @@ export type RespuestaError = { ok: false; error: string } & Raw;
 
 export type DatosPedidoWeb = {
   store_id: string;
-  entrega: "recoger" | "envio";
+  /** A2/A4: vía del pedido. Sin vía, el servidor la deduce de la entrega (web actual). */
+  via?: "kit" | "recogida" | "qr";
+  entrega?: "recoger" | "envio";
   franja?: string;
   items: Record<string, unknown>[];
   cliente: Record<string, string>;
@@ -188,6 +190,9 @@ export function mensajeError(r: RespuestaError): string {
     case "envio_solo_kit":
       // M55: solo se envía el kit de /web/diciembre; la carta de tienda es solo recogida.
       return "Los productos de la tienda son solo para recoger en tienda.";
+    case "qr_no_disponible":
+      // A6: QR apagado, fuera de horario o tienda sin inaugurar (texto definitivo: Comunicación).
+      return "Ahora mismo no se pueden hacer pedidos por QR.";
     case "campana_solo_envio":
     case "campana_no_combinable":
       return GENERICO;
@@ -272,8 +277,9 @@ export async function cargarCampana(codigo: string): Promise<Campana | { ok: fal
 // El navegador nunca envía importes ni decide si un pedido está pagado: solo lleva al cliente a Redsys
 // con los campos que firma el servidor (iniciar_pago_redsys) y luego consulta estado_pago_web.
 
-export type OrigenPago = "configura" | "diciembre";
-export type PagoGuardado = { pedido_id: number; email: string; origen: OrigenPago | null };
+export type OrigenPago = "configura" | "diciembre" | "kit" | "recogida" | "qr";
+/** A6: `tienda` solo en el QR, para volver a su página (/qr/<tienda>). */
+export type PagoGuardado = { pedido_id: number; email: string; origen: OrigenPago | null; tienda?: string };
 
 const CLAVE_PAGO = "yllt_pago";
 
@@ -302,8 +308,12 @@ export function leerPago(pedidoId: number): PagoGuardado | null {
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<PagoGuardado>;
     if (p.pedido_id !== pedidoId || typeof p.email !== "string" || !p.email) return null;
-    const origen = p.origen === "configura" || p.origen === "diciembre" ? p.origen : null;
-    return { pedido_id: pedidoId, email: p.email, origen };
+    const origen =
+      p.origen === "configura" || p.origen === "diciembre" || p.origen === "kit" || p.origen === "recogida" || p.origen === "qr"
+        ? p.origen
+        : null;
+    const tienda = typeof p.tienda === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(p.tienda) ? p.tienda : null;
+    return { pedido_id: pedidoId, email: p.email, origen, ...(tienda ? { tienda } : {}) };
   } catch {
     return null;
   }
@@ -414,6 +424,8 @@ export function mensajePago(r: RespuestaError): string {
       return "Ha pasado la hora de corte del envío. Revisa el nuevo día de salida y pulsa de nuevo Pagar ahora.";
     case "envio_no_disponible":
       return "No hemos podido abrir el pago de este pedido. Vuelve a hacer el pedido.";
+    case "qr_no_disponible":
+      return "Ahora mismo no se pueden hacer pedidos por QR.";
     case "pedido_ya_pagado":
       return "Este pedido ya está pagado.";
     case "demasiados_intentos":

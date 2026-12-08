@@ -112,8 +112,23 @@ export function CremaPicker({
   creamId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const { creams: CREAMS, allergensByCode, loading, error, retry } = useIngredientes();
+  const { creams, allergensByCode, loading, error, retry } = useIngredientes();
   if (loading || error) return <CatalogStatus loading={loading} error={error} retry={retry} />;
+  return <CremaLista creams={creams} allergensByCode={allergensByCode} creamId={creamId} onSelect={onSelect} />;
+}
+
+/** Lista de cremas sin carga propia (A3: el motor le pasa las del catálogo de la vía). */
+export function CremaLista({
+  creams: CREAMS,
+  allergensByCode,
+  creamId,
+  onSelect,
+}: {
+  creams: Ingrediente[];
+  allergensByCode: AlergenosByCode;
+  creamId: string | null;
+  onSelect: (id: string) => void;
+}) {
   return (
     <div>
       <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
@@ -148,8 +163,27 @@ export function ToppingsPicker({
   isShake: boolean;
   onToggle: (id: string) => void;
 }) {
-  const { toppings: TOPPINGS, allergensByCode, loading, error, retry } = useIngredientes();
+  const { toppings, allergensByCode, loading, error, retry } = useIngredientes();
   if (loading || error) return <CatalogStatus loading={loading} error={error} retry={retry} />;
+  return <ToppingsLista toppings={toppings} allergensByCode={allergensByCode} toppingIds={toppingIds} isShake={isShake} onToggle={onToggle} />;
+}
+
+/** Lista de toppings sin carga propia (A3: el motor le pasa los del catálogo de la vía y el máximo). */
+export function ToppingsLista({
+  toppings: TOPPINGS,
+  allergensByCode,
+  toppingIds,
+  isShake,
+  onToggle,
+  max = 2,
+}: {
+  toppings: Ingrediente[];
+  allergensByCode: AlergenosByCode;
+  toppingIds: string[];
+  isShake: boolean;
+  onToggle: (id: string) => void;
+  max?: number;
+}) {
   const rango = (id: string) => {
     const p = TOPPINGS.filter((t) => t.category === id).map((t) => t.price);
     if (!p.length) return "";
@@ -172,7 +206,7 @@ export function ToppingsPicker({
           <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
             {TOPPINGS.filter((topping) => topping.category === category.id).map((topping) => {
               const selected = toppingIds.includes(topping.id);
-              const disabled = !selected && toppingIds.length >= 2;
+              const disabled = !selected && toppingIds.length >= max;
               return (
                 <button
                   key={topping.id}

@@ -11,8 +11,10 @@ import { VideoFondo } from "./video-fondo";
 export type DatosPagina = {
   precio: number | null; n_tartas: number; n_recetas: number;
   fecha_cierre: string; hora_cierre: string; fecha_envio: string;
+  /** A4: kits del ciclo a la venta (pegatina). Sin dato, el de la campaña de diciembre. */
+  cupo?: number | undefined;
 };
-const datosTexto = (d: DatosPagina) => ({ ...d, precio: d.precio !== null ? eur(d.precio) : "" });
+const datosTexto = (d: DatosPagina): Record<string, string | number> => ({ ...d, cupo: d.cupo ?? UNIDADES_KITS, precio: d.precio !== null ? eur(d.precio) : "" });
 /** Rellena {datos} y pone el plazo de entrega con su marca de pendiente (T-2: falta confirmarlo con SEUR y Legal). */
 function conPlazo(texto: string, datos: Record<string, string | number>): ReactNode {
   const partes = texto.split("{plazo}");
@@ -51,13 +53,13 @@ export function CabeceraCompra({ onVolver }: { onVolver: () => void }) {
   </header>;
 }
 
-function Pegatina({ className = "" }: { className?: string }) {
+function Pegatina({ className = "", unidades = UNIDADES_KITS }: { className?: string; unidades?: number }) {
   const puntos = Array.from({ length: 36 }, (_, i) => {
     const a = (i / 36) * Math.PI * 2; const r = i % 2 ? 46 : 50;
     return `${(50 + r * Math.cos(a)).toFixed(2)}% ${(50 + r * Math.sin(a)).toFixed(2)}%`;
   }).join(",");
-  return <div role="img" aria-label={`Edición limitada, ${UNIDADES_KITS} kits`} className={`grid -rotate-[10deg] place-items-center bg-dic-naranja text-center text-dic-rosa-claro ${className}`} style={{ clipPath: `polygon(${puntos})` }}>
-    <span className="leading-none"><span className="block text-[11px] lg:text-[15px]">Edición<br />limitada</span><span className="block font-cooper text-[34px] leading-9 lg:text-[50px] lg:leading-[52px]">{UNIDADES_KITS}</span><span className="block text-[11px] lg:text-[14px]">kits</span></span>
+  return <div role="img" aria-label={`Edición limitada, ${unidades} kits`} className={`grid -rotate-[10deg] place-items-center bg-dic-naranja text-center text-dic-rosa-claro ${className}`} style={{ clipPath: `polygon(${puntos})` }}>
+    <span className="leading-none"><span className="block text-[11px] lg:text-[15px]">Edición<br />limitada</span><span className="block font-cooper text-[34px] leading-9 lg:text-[50px] lg:leading-[52px]">{unidades}</span><span className="block text-[11px] lg:text-[14px]">kits</span></span>
   </div>;
 }
 
@@ -66,7 +68,7 @@ export function Hero({ d, onElegir, cargando }: { d: DatosPagina; onElegir: () =
     <div className="lg:mx-auto lg:grid lg:max-w-[1360px] lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-10 lg:px-10 lg:py-14">
       <div className="relative lg:order-2">
         <VideoFondo v={RECURSOS.videos.hero} prioridad className="aspect-[4/5] w-full lg:aspect-[16/10] lg:rounded-[28px]" />
-        <Pegatina className="absolute right-4 top-6 h-[104px] w-[104px] lg:-right-4 lg:-top-6 lg:h-[150px] lg:w-[150px]" />
+        <Pegatina unidades={d.cupo ?? UNIDADES_KITS} className="absolute right-4 top-6 h-[104px] w-[104px] lg:-right-4 lg:-top-6 lg:h-[150px] lg:w-[150px]" />
       </div>
       <div className="px-5 pb-9 pt-7 text-center lg:order-1 lg:p-0 lg:text-left">
         <h1 className="tit-rosa font-cooper text-[44px] leading-[46px] lg:text-[76px] lg:leading-[78px]">Elige {d.n_tartas} tartas.<br />Móntalas tú.</h1>
@@ -98,11 +100,12 @@ export function FranjaConfianza() {
   </section>;
 }
 
-export function SeccionElige({ d, children }: { d: DatosPagina; children: ReactNode }) {
+/** A4: /kit pasa su título y su subtítulo (pendientes de Comunicación); sin ellos, los de diciembre. */
+export function SeccionElige({ d, children, titulo, subtitulo }: { d: DatosPagina; children: ReactNode; titulo?: ReactNode; subtitulo?: ReactNode }) {
   return <section id="elige" className="scroll-mt-[70px] bg-dic-rosa py-9 lg:scroll-mt-24 lg:py-[72px]">
     <div className={ENVOLTORIO}>
-      <h2 className="tit-rosa text-center font-cooper text-[40px] leading-[44px] lg:text-[64px] lg:leading-[68px]">Elige {d.n_tartas} de {d.n_recetas}</h2>
-      <p className="mt-2 text-center text-[16px] lg:text-[19px]">Puedes repetir. Si una te enamora, pide cuatro iguales.</p>
+      <h2 className="tit-rosa text-center font-cooper text-[40px] leading-[44px] lg:text-[64px] lg:leading-[68px]">{titulo ?? <>Elige {d.n_tartas} de {d.n_recetas}</>}</h2>
+      <p className="mt-2 text-center text-[16px] lg:text-[19px]">{subtitulo ?? "Puedes repetir. Si una te enamora, pide cuatro iguales."}</p>
       <div className="mt-5 lg:mt-8">{children}</div>
     </div>
   </section>;
@@ -186,12 +189,12 @@ export function Cierre({ d, onElegir }: { d: DatosPagina; onElegir: () => void }
   </div>;
 }
 
-export function Preguntas({ d, bloquesLegales }: { d: DatosPagina; bloquesLegales: ReactNode }) {
+export function Preguntas({ d, bloquesLegales, preguntas = PREGUNTAS }: { d: DatosPagina; bloquesLegales: ReactNode; preguntas?: typeof PREGUNTAS | undefined }) {
   const datos = datosTexto(d);
   return <div className="mt-9 lg:mt-12">
     <h2 id="preguntas" className="tit-rosa scroll-mt-[70px] text-center font-cooper text-[40px] leading-[44px] lg:scroll-mt-24 lg:text-[64px] lg:leading-[68px]">Preguntas</h2>
     <Acordeon.Root type="multiple" className="mt-6 grid gap-2.5 lg:grid-cols-2 lg:gap-x-4">
-      {PREGUNTAS.map((q, i) => <Desplegable key={i} value={`p${i}`} titulo={q.p}>
+      {preguntas.map((q, i) => <Desplegable key={i} value={`p${i}`} titulo={q.p}>
         <Pend t={q.r}>{q.r.texto ? conPlazo(q.r.texto, datos) : null}</Pend>
       </Desplegable>)}
     </Acordeon.Root>
@@ -200,7 +203,7 @@ export function Preguntas({ d, bloquesLegales }: { d: DatosPagina; bloquesLegale
 }
 
 /** Bloques legales desplegables. El texto legal va tal cual (Condiciones: T-027; Alérgenos: T-007b, Legal T-032). */
-export function BloquesLegales({ onInfo }: { onInfo: () => void }) {
+export function BloquesLegales({ onInfo, condiciones }: { onInfo: () => void; condiciones?: ReactNode }) {
   return <>
     <Desplegable value="info" grande titulo="Información alimentaria">
       <p>Todo lo que lleva cada componente de tu kit.</p>
@@ -214,7 +217,7 @@ export function BloquesLegales({ onInfo }: { onInfo: () => void }) {
         <p>Si tienes una alergia o intolerancia, escríbenos a rrss.yollevolatarta@gmail.com antes de comprar.</p>
       </div>
     </Desplegable>
-    <Desplegable value="condiciones" grande titulo="Condiciones de la campaña"><CondicionesCampana /></Desplegable>
+    <Desplegable value="condiciones" grande titulo="Condiciones de la campaña">{condiciones ?? <CondicionesCampana />}</Desplegable>
   </>;
 }
 
@@ -252,11 +255,13 @@ export function CondicionesCampana() {
   );
 }
 
-export function SeccionFinal({ d, onElegir, onInfo }: { d: DatosPagina; onElegir: () => void; onInfo: () => void }) {
+export function SeccionFinal({ d, onElegir, onInfo, preguntas, condiciones }: {
+  d: DatosPagina; onElegir: () => void; onInfo: () => void; preguntas?: typeof PREGUNTAS | undefined; condiciones?: ReactNode;
+}) {
   return <section className="bg-dic-rosa pb-12 pt-9 lg:py-[72px]">
     <div className={ENVOLTORIO}>
       <Cierre d={d} onElegir={onElegir} />
-      <Preguntas d={d} bloquesLegales={<BloquesLegales onInfo={onInfo} />} />
+      <Preguntas d={d} preguntas={preguntas} bloquesLegales={<BloquesLegales onInfo={onInfo} condiciones={condiciones} />} />
     </div>
   </section>;
 }

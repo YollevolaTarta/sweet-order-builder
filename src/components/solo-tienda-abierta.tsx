@@ -1,6 +1,6 @@
 // T-030 (B4): envuelve las páginas de la carta y del configurador de tienda. Mientras se comprueba no
-// pinta nada (tampoco en el servidor); si la tienda no ha abierto, lleva a /web/diciembre sin dejar
-// la página en el historial. Las páginas legales, /web/diciembre, /web/pago y /web/cancelar no lo usan.
+// pinta nada (tampoco en el servidor); si la tienda no ha abierto, lleva a /kit (A4) sin dejar
+// la página en el historial. Las páginas legales, /kit, /web/pago y /web/cancelar no lo usan.
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { STORE_ID } from "@/lib/menu";
@@ -15,7 +15,7 @@ export function SoloTiendaAbierta({ children }: { children: ReactNode }) {
     consultarTiendaAbierta(STORE_ID).then((ok) => {
       if (!vivo) return;
       if (ok) setAbierta(true);
-      else navigate({ to: "/web/diciembre", replace: true });
+      else navigate({ to: "/kit", replace: true });
     });
     return () => {
       vivo = false;

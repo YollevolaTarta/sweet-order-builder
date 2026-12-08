@@ -27,9 +27,10 @@ import {
   decidirAlCargar,
   olvidarPorPedido,
 } from "@/lib/checkout-local";
-import { euro } from "@/lib/menu";
+import { STORE_ID, euro } from "@/lib/menu";
+import { AVISO_LISTO } from "@/lib/qr-contenido";
 import { track } from "@/lib/meta-pixel";
-import { useWebOrder } from "@/lib/web-order";
+import { vaciarCestaGuardada } from "@/lib/motor/hooks";
 
 type Busqueda = { p?: number; r?: "ok" | "ko" };
 
@@ -73,6 +74,7 @@ function Pago() {
   const [montado, setMontado] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const [origen, setOrigen] = useState<OrigenPago | null>(null);
+  const [tiendaQr, setTiendaQr] = useState<string | null>(null); // A6: tienda del QR para volver a su página
   const [emailEscrito, setEmailEscrito] = useState("");
   const [noEncontrado, setNoEncontrado] = useState(false);
   const [estado, setEstado] = useState<EstadoPago | null>(null);
@@ -83,49 +85,52 @@ function Pago() {
   const purchaseEnviado = useRef(false);
   const enCurso = useRef(false);
   const [revisarPedido, setRevisarPedido] = useState(false);
-  const order = useWebOrder();
 
   // T-024: lo local se ajusta a lo que dice el servidor, nunca al revés.
   // Pagado → la cesta de ese pedido y sus datos personales dejan de existir en el navegador.
   // Sin salida (cancelado, devolución, sin intentos) → se olvida el vínculo con el pedido y se conserva la cesta.
   useEffect(() => {
-    if (!p || !estado || !order.hidratado) return;
+    if (!p || !estado) return;
     const ahora = Date.now();
     if (estado.pago === "pagado") {
       const o = borrarPorPedido(almacenLocal(), p, ahora);
       if (o) borrarDatos(almacenSesion(), o, ahora);
-      if (o === "configura") {
-        order.clearCart();
-        order.reset();
-      }
+      // A4/A5/A6: la cesta de /kit, /recoger y el QR las guarda el motor.
+      if (o === "kit" || o === "recogida" || o === "qr") vaciarCestaGuardada(o);
     } else if (decidirAlCargar(estado) === "olvidar") {
       olvidarPorPedido(almacenLocal(), p, ahora);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, estado, order.hidratado]);
+  }, [p, estado]);
 
   // T-024: empezar de cero. Limpia el estado local del pedido anterior; el pedido del servidor no se toca.
   const pedidoNuevo = () => {
     const ahora = Date.now();
     if (p) borrarPorPedido(almacenLocal(), p, ahora);
-    borrarDatos(almacenSesion(), origen === "diciembre" ? "diciembre" : "configura", ahora);
+    borrarDatos(almacenSesion(), origen ?? "configura", ahora);
     olvidarPago();
-    if (origen !== "diciembre") {
-      order.clearCart();
-      order.reset();
-    }
+    if (origen === "kit" || origen === "recogida" || origen === "qr") vaciarCestaGuardada(origen);
   };
   const botonPedidoNuevo = (
     <Button
       asChild
       className="mt-6 h-auto rounded-full bg-yllt-naranja px-8 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90"
     >
-      {origen === "diciembre" ? (
+      {origen === "kit" ? (
+        <Link to="/kit" onClick={pedidoNuevo}>
+          Hacer un pedido nuevo
+        </Link>
+      ) : origen === "qr" ? (
+        // A6: vuelve al QR de su tienda
+        <Link to="/qr/$tienda" params={{ tienda: tiendaQr ?? STORE_ID }} onClick={pedidoNuevo}>
+          Hacer un pedido nuevo
+        </Link>
+      ) : origen === "diciembre" ? (
         <Link to="/web/diciembre" onClick={pedidoNuevo}>
           Hacer un pedido nuevo
         </Link>
       ) : (
-        <Link to="/web/configura" search={{ vista: undefined }} onClick={pedidoNuevo}>
+        // A5: la recogida (y los pedidos de la página antigua /web/configura) vuelven a /recoger.
+        <Link to="/recoger" onClick={pedidoNuevo}>
           Hacer un pedido nuevo
         </Link>
       )}
@@ -139,6 +144,7 @@ function Pago() {
       if (g) {
         setEmail(g.email);
         setOrigen(g.origen);
+        setTiendaQr(g.tienda ?? null);
       }
     }
     setMontado(true);
@@ -200,7 +206,7 @@ function Pago() {
   // Meta Pixel: Purchase solo con el pago confirmado por el servidor y en compras de la campaña.
   // Una vez por pedido. Sin datos personales ni número de pedido.
   useEffect(() => {
-    if (!p || estado?.pago !== "pagado" || origen !== "diciembre" || purchaseEnviado.current)
+    if (!p || estado?.pago !== "pagado" || (origen !== "diciembre" && origen !== "kit") || purchaseEnviado.current)
       return;
     purchaseEnviado.current = true;
     const marca = `yllt_purchase_${p}`;
@@ -218,7 +224,7 @@ function Pago() {
     enCurso.current = true;
     setReintentando(true);
     setErrorReintento(null);
-    const e = await irAPagar({ pedido_id: p, email, origen });
+    const e = await irAPagar({ pedido_id: p, email, origen, ...(tiendaQr ? { tienda: tiendaQr } : {}) });
     if (!e) return; // el navegador ya está yendo a Redsys
     enCurso.current = false;
     setReintentando(false);
@@ -245,11 +251,13 @@ function Pago() {
     setRonda((n) => n + 1);
   };
 
-  const volver = (
-    <Button asChild className="mt-6 h-auto rounded-full px-8 py-4 text-lg font-extrabold">
-      <Link to="/web">Volver al inicio</Link>
-    </Button>
-  );
+  // A6: en el QR el cliente está en la tienda; «Hacer un pedido nuevo» ya le devuelve a su QR.
+  const volver =
+    origen === "qr" ? null : (
+      <Button asChild className="mt-6 h-auto rounded-full px-8 py-4 text-lg font-extrabold">
+        <Link to="/web">Volver al inicio</Link>
+      </Button>
+    );
 
   if (!montado) {
     return (
@@ -326,6 +334,8 @@ function Pago() {
         ) : (
           <p className="text-2xl font-black">Pago confirmado</p>
         )}
+        {/* A6: en el QR el cliente espera en la tienda (texto de la tablet). */}
+        {origen === "qr" && <p className="max-w-xs text-lg font-bold">{AVISO_LISTO.texto}</p>}
         <p className="text-xl font-bold">Total (IVA incluido): {euro(estado.total)}</p>
         {estado.devolucion?.motivo === "doble_cobro" && (
           <div className="max-w-sm space-y-2 rounded-lg bg-warn-soft px-4 py-3 text-left">
@@ -346,7 +356,8 @@ function Pago() {
   if (estado?.devolucion) {
     const d = estado.devolucion;
     const sinSitio = d.motivo === "sin_disponibilidad";
-    const campana = origen === "diciembre";
+    // A6 (corrección de A4): el kit de /kit también es un kit; antes caía en el texto de la recogida.
+    const campana = origen === "diciembre" || origen === "kit";
     return (
       <Pantalla>
         <p className="max-w-sm text-2xl font-black">
@@ -405,12 +416,16 @@ function Pago() {
         {/* T-024: si este pedido ya no se puede pagar, se vuelve a la cesta guardada para hacer otro. */}
         {(revisarPedido || (estado && !puede)) && (
           <Button asChild variant="outline" className="mt-2 h-auto rounded-full px-8 py-4 text-lg font-extrabold">
-            {origen === "diciembre" ? (
-              <Link to="/web/diciembre">Revisar mi pedido</Link>
-            ) : (
-              <Link to="/web/configura" search={{ vista: "cesta" }}>
+            {origen === "kit" ? (
+              <Link to="/kit">Revisar mi pedido</Link>
+            ) : origen === "qr" ? (
+              <Link to="/qr/$tienda" params={{ tienda: tiendaQr ?? STORE_ID }}>
                 Revisar mi pedido
               </Link>
+            ) : origen === "diciembre" ? (
+              <Link to="/web/diciembre">Revisar mi pedido</Link>
+            ) : (
+              <Link to="/recoger">Revisar mi pedido</Link>
             )}
           </Button>
         )}

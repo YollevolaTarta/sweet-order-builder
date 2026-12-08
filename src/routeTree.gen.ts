@@ -14,8 +14,14 @@ import { Route as AlergenosRouteImport } from './routes/alergenos'
 import { Route as AvisoLegalRouteImport } from './routes/aviso-legal'
 import { Route as CondicionesRouteImport } from './routes/condiciones'
 import { Route as CookiesRouteImport } from './routes/cookies'
+import { Route as KitRouteImport } from './routes/kit'
 import { Route as PrivacidadRouteImport } from './routes/privacidad'
+import { Route as RecogerRouteImport } from './routes/recoger'
 import { Route as WebRouteImport } from './routes/web'
+import { Route as QrIndexRouteImport } from './routes/qr.index'
+import { Route as QrTiendaRouteImport } from './routes/qr.$tienda'
+import { Route as TiendaIndexRouteImport } from './routes/tienda.index'
+import { Route as TiendaTiendaRouteImport } from './routes/tienda.$tienda'
 import { Route as WebIndexRouteImport } from './routes/web.index'
 import { Route as WebConfiguraRouteImport } from './routes/web.configura'
 import { Route as WebDiciembreRouteImport } from './routes/web.diciembre'
@@ -48,14 +54,44 @@ const CookiesRoute = CookiesRouteImport.update({
   path: '/cookies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KitRoute = KitRouteImport.update({
+  id: '/kit',
+  path: '/kit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacidadRoute = PrivacidadRouteImport.update({
   id: '/privacidad',
   path: '/privacidad',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecogerRoute = RecogerRouteImport.update({
+  id: '/recoger',
+  path: '/recoger',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WebRoute = WebRouteImport.update({
   id: '/web',
   path: '/web',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QrIndexRoute = QrIndexRouteImport.update({
+  id: '/qr/',
+  path: '/qr/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QrTiendaRoute = QrTiendaRouteImport.update({
+  id: '/qr/$tienda',
+  path: '/qr/$tienda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TiendaIndexRoute = TiendaIndexRouteImport.update({
+  id: '/tienda/',
+  path: '/tienda/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TiendaTiendaRoute = TiendaTiendaRouteImport.update({
+  id: '/tienda/$tienda',
+  path: '/tienda/$tienda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WebIndexRoute = WebIndexRouteImport.update({
@@ -95,13 +131,19 @@ export interface FileRoutesByFullPath {
   '/aviso-legal': typeof AvisoLegalRoute
   '/condiciones': typeof CondicionesRoute
   '/cookies': typeof CookiesRoute
+  '/kit': typeof KitRoute
   '/privacidad': typeof PrivacidadRoute
+  '/recoger': typeof RecogerRoute
   '/web': typeof WebRouteWithChildren
+  '/qr/$tienda': typeof QrTiendaRoute
+  '/tienda/$tienda': typeof TiendaTiendaRoute
   '/web/configura': typeof WebConfiguraRoute
   '/web/diciembre': typeof WebDiciembreRoute
   '/web/pago': typeof WebPagoRoute
   '/web/recetas': typeof WebRecetasRoute
   '/web/cancelar': typeof WebCancelarRoute
+  '/qr/': typeof QrIndexRoute
+  '/tienda/': typeof TiendaIndexRoute
   '/web/': typeof WebIndexRoute
 }
 export interface FileRoutesByTo {
@@ -110,12 +152,18 @@ export interface FileRoutesByTo {
   '/aviso-legal': typeof AvisoLegalRoute
   '/condiciones': typeof CondicionesRoute
   '/cookies': typeof CookiesRoute
+  '/kit': typeof KitRoute
   '/privacidad': typeof PrivacidadRoute
+  '/recoger': typeof RecogerRoute
+  '/qr/$tienda': typeof QrTiendaRoute
+  '/tienda/$tienda': typeof TiendaTiendaRoute
   '/web/configura': typeof WebConfiguraRoute
   '/web/diciembre': typeof WebDiciembreRoute
   '/web/pago': typeof WebPagoRoute
   '/web/recetas': typeof WebRecetasRoute
   '/web/cancelar': typeof WebCancelarRoute
+  '/qr': typeof QrIndexRoute
+  '/tienda': typeof TiendaIndexRoute
   '/web': typeof WebIndexRoute
 }
 export interface FileRoutesById {
@@ -125,13 +173,19 @@ export interface FileRoutesById {
   '/aviso-legal': typeof AvisoLegalRoute
   '/condiciones': typeof CondicionesRoute
   '/cookies': typeof CookiesRoute
+  '/kit': typeof KitRoute
   '/privacidad': typeof PrivacidadRoute
+  '/recoger': typeof RecogerRoute
   '/web': typeof WebRouteWithChildren
+  '/qr/$tienda': typeof QrTiendaRoute
+  '/tienda/$tienda': typeof TiendaTiendaRoute
   '/web/configura': typeof WebConfiguraRoute
   '/web/diciembre': typeof WebDiciembreRoute
   '/web/pago': typeof WebPagoRoute
   '/web/recetas': typeof WebRecetasRoute
   '/web_/cancelar': typeof WebCancelarRoute
+  '/qr/': typeof QrIndexRoute
+  '/tienda/': typeof TiendaIndexRoute
   '/web/': typeof WebIndexRoute
 }
 export interface FileRouteTypes {
@@ -142,13 +196,19 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/condiciones'
     | '/cookies'
+    | '/kit'
     | '/privacidad'
+    | '/recoger'
     | '/web'
+    | '/qr/$tienda'
+    | '/tienda/$tienda'
     | '/web/configura'
     | '/web/diciembre'
     | '/web/pago'
     | '/web/recetas'
     | '/web/cancelar'
+    | '/qr/'
+    | '/tienda/'
     | '/web/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -157,12 +217,18 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/condiciones'
     | '/cookies'
+    | '/kit'
     | '/privacidad'
+    | '/recoger'
+    | '/qr/$tienda'
+    | '/tienda/$tienda'
     | '/web/configura'
     | '/web/diciembre'
     | '/web/pago'
     | '/web/recetas'
     | '/web/cancelar'
+    | '/qr'
+    | '/tienda'
     | '/web'
   id:
     | '__root__'
@@ -171,13 +237,19 @@ export interface FileRouteTypes {
     | '/aviso-legal'
     | '/condiciones'
     | '/cookies'
+    | '/kit'
     | '/privacidad'
+    | '/recoger'
     | '/web'
+    | '/qr/$tienda'
+    | '/tienda/$tienda'
     | '/web/configura'
     | '/web/diciembre'
     | '/web/pago'
     | '/web/recetas'
     | '/web_/cancelar'
+    | '/qr/'
+    | '/tienda/'
     | '/web/'
   fileRoutesById: FileRoutesById
 }
@@ -187,9 +259,15 @@ export interface RootRouteChildren {
   AvisoLegalRoute: typeof AvisoLegalRoute
   CondicionesRoute: typeof CondicionesRoute
   CookiesRoute: typeof CookiesRoute
+  KitRoute: typeof KitRoute
   PrivacidadRoute: typeof PrivacidadRoute
+  RecogerRoute: typeof RecogerRoute
   WebRoute: typeof WebRouteWithChildren
+  QrTiendaRoute: typeof QrTiendaRoute
+  TiendaTiendaRoute: typeof TiendaTiendaRoute
   WebCancelarRoute: typeof WebCancelarRoute
+  QrIndexRoute: typeof QrIndexRoute
+  TiendaIndexRoute: typeof TiendaIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -229,6 +307,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/kit': {
+      id: '/kit'
+      path: '/kit'
+      fullPath: '/kit'
+      preLoaderRoute: typeof KitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacidad': {
       id: '/privacidad'
       path: '/privacidad'
@@ -236,11 +321,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recoger': {
+      id: '/recoger'
+      path: '/recoger'
+      fullPath: '/recoger'
+      preLoaderRoute: typeof RecogerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/web': {
       id: '/web'
       path: '/web'
       fullPath: '/web'
       preLoaderRoute: typeof WebRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qr/': {
+      id: '/qr/'
+      path: '/qr'
+      fullPath: '/qr/'
+      preLoaderRoute: typeof QrIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qr/$tienda': {
+      id: '/qr/$tienda'
+      path: '/qr/$tienda'
+      fullPath: '/qr/$tienda'
+      preLoaderRoute: typeof QrTiendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tienda/': {
+      id: '/tienda/'
+      path: '/tienda'
+      fullPath: '/tienda/'
+      preLoaderRoute: typeof TiendaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tienda/$tienda': {
+      id: '/tienda/$tienda'
+      path: '/tienda/$tienda'
+      fullPath: '/tienda/$tienda'
+      preLoaderRoute: typeof TiendaTiendaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/web/': {
@@ -312,9 +432,15 @@ const rootRouteChildren: RootRouteChildren = {
   AvisoLegalRoute: AvisoLegalRoute,
   CondicionesRoute: CondicionesRoute,
   CookiesRoute: CookiesRoute,
+  KitRoute: KitRoute,
   PrivacidadRoute: PrivacidadRoute,
+  RecogerRoute: RecogerRoute,
   WebRoute: WebRouteWithChildren,
+  QrTiendaRoute: QrTiendaRoute,
+  TiendaTiendaRoute: TiendaTiendaRoute,
   WebCancelarRoute: WebCancelarRoute,
+  QrIndexRoute: QrIndexRoute,
+  TiendaIndexRoute: TiendaIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
