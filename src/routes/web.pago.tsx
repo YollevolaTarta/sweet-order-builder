@@ -447,10 +447,11 @@ function Pago() {
   );
 }
 
+// A10: diseño de Comunicación (T-006, pago_01–06): tarjeta blanca sobre el rosa de marca. Solo presentación.
 function Pantalla({ children }: { children: ReactNode }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-      {children}
-    </main>
+    <div className="a10 dic flex flex-1 items-center justify-center px-4 py-10">
+      <main className="a10-tarjeta flex flex-col items-center gap-4 text-center">{children}</main>
+    </div>
   );
 }

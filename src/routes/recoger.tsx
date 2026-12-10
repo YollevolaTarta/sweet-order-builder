@@ -41,6 +41,8 @@ import { supabaseYLLT } from "@/lib/supabase-yllt";
 import { SiteFooter } from "@/components/site-footer";
 import { CookieConsent } from "@/components/cookie-consent";
 import { Motor } from "@/components/motor/Motor";
+import { BotonPagar, Campo, Casilla, usePendientes } from "@/components/motor/formulario";
+import { Boton } from "@/components/diciembre/piezas";
 import { useCatalogo, vaciarCestaGuardada } from "@/lib/motor/hooks";
 import { leerCesta } from "@/lib/motor/persistencia";
 import { itemValido, type ItemMotor } from "@/lib/motor/estado";
@@ -95,10 +97,10 @@ function textoConEnlaces(texto: string) {
 
 function Marco({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="dic flex min-h-dvh flex-col bg-dic-rosa">
       <header className="flex items-center justify-between px-5 pt-4">
         <Link to="/recoger" className="inline-flex items-center py-1">
-          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-7 w-auto" />
+          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-9 w-auto" />
         </Link>
       </header>
       {children}
@@ -119,6 +121,7 @@ function PaginaRecoger() {
   const [franjasError, setFranjasError] = useState(false);
   const [franjasKey, setFranjasKey] = useState(0);
   const [franja, setFranja] = useState<string | null>(null);
+  const [dia, setDia] = useState<string | null>(null); // A10: día que se está viendo (solo presentación)
   const [nombre, setNombre] = useState("");
   const [apellidos, setApellidos] = useState("");
   const [email, setEmail] = useState("");
@@ -306,6 +309,16 @@ function PaginaRecoger() {
     !presupuestoError &&
     !cargandoPresupuesto;
 
+  // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente (franja incluida).
+  const datos = usePendientes([
+    { clave: "franja", ok: !!franja },
+    { clave: "nombre", ok: nombre.trim().length > 1 },
+    { clave: "apellidos", ok: apellidos.trim().length > 1 },
+    { clave: "email", ok: emailOk },
+    { clave: "telefono", ok: telOk },
+    { clave: "condiciones", ok: aceptaCondiciones },
+  ]);
+
   const recargarFranjas = () => {
     setFranja(null);
     setFranjasKey((k) => k + 1);
@@ -409,7 +422,7 @@ function PaginaRecoger() {
         <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
           {done.numero ? (
             <>
-              <p className="text-lg font-bold text-muted-foreground">Tu pedido es el</p>
+              <p className="text-lg">Tu pedido es el</p>
               <div className="flex items-center gap-4">
                 <img
                   src="/brand/yllt-sello.png"
@@ -417,16 +430,14 @@ function PaginaRecoger() {
                   aria-hidden="true"
                   className="h-14 w-14 object-contain"
                 />
-                <p className="animate-pop font-display text-7xl font-bold text-yllt-naranja">
-                  {done.numero}
-                </p>
+                <p className="animate-pop font-cooper text-8xl text-dic-naranja">{done.numero}</p>
               </div>
             </>
           ) : (
-            <p className="text-2xl font-black">Pedido recibido, pendiente de pago</p>
+            <p className="font-cooper text-3xl">Pedido recibido, pendiente de pago</p>
           )}
           {done.franja ? (
-            <p className="max-w-xs text-lg font-bold">
+            <p className="max-w-xs rounded-[20px] bg-white px-5 py-4 text-lg">
               Recógelo el {diaLabel(done.franja)} a las {horaLabel(done.franja)} en {STORE_NAME} 🍰
             </p>
           ) : null}
@@ -439,7 +450,7 @@ function PaginaRecoger() {
               setVista("elegir");
               setMotorKey((k) => k + 1);
             }}
-            className="mt-6 rounded-full bg-primary px-8 py-4 text-lg font-extrabold text-primary-foreground shadow-card"
+            className="mt-6 h-[58px] rounded-full bg-dic-naranja px-8 font-cooper text-[22px] text-dic-rosa-claro"
           >
             Volver al inicio
           </button>
@@ -469,52 +480,50 @@ function PaginaRecoger() {
     (acc[diaLabel(f.franja)] ??= []).push(f);
     return acc;
   }, {});
+  const dias = Object.keys(franjasPorDia);
+  const diaVisto = dia && franjasPorDia[dia] ? dia : franja ? diaLabel(franja) : (dias[0] ?? "");
 
   return (
     <Marco>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-40 pt-5" data-vista="checkout">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-44 pt-5" data-vista="checkout">
         {presupuesto?.pago_simulado && (
-          <p className="mb-4 rounded-xl bg-warn-soft px-4 py-3 text-center text-sm font-black uppercase tracking-wide text-foreground">
+          <p className="mb-4 rounded-[14px] bg-dic-naranja px-4 py-2 text-center text-sm uppercase tracking-wide text-dic-rosa-claro">
             MODO PRUEBAS — no se cobra
           </p>
         )}
-        <h1 className="mb-4 text-3xl font-black leading-tight">Recogida en tienda</h1>
+        <h1 className="mb-4 font-cooper text-[36px] leading-tight">Recogida en tienda</h1>
 
-        <section className="card-soft mb-6 space-y-2 p-4" aria-label="Tu cesta">
-          <ul className="space-y-2">
+        <section className="mb-6 space-y-3 rounded-[24px] bg-white p-4" aria-label="Tu cesta">
+          <ul className="space-y-3">
             {lineas.map((l) => (
-              <li key={l.uid} className="flex items-start justify-between gap-3">
+              <li
+                key={l.uid}
+                className="flex items-start justify-between gap-3 border-b border-dic-marron/10 pb-3 last:border-0"
+              >
                 <span>
-                  <span className="block font-black">{l.titulo}</span>
+                  <span className="block font-cooper text-[20px] leading-tight">{l.titulo}</span>
                   {l.detalle.length > 0 && (
-                    <span className="block text-sm font-bold text-muted-foreground">
-                      {l.detalle.join(" · ")}
-                    </span>
+                    <span className="block text-[13px]">{l.detalle.join(" · ")}</span>
                   )}
                 </span>
-                <span className="shrink-0 font-black">
+                <span className="shrink-0 font-cooper text-[20px]">
                   {l.precio !== null ? euro(l.precio) : "—"}
                 </span>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={volverALaCesta}
-            disabled={sending}
-            className="font-black underline"
-          >
+          <button type="button" onClick={volverALaCesta} disabled={sending} className="underline">
             Cambiar mi cesta
           </button>
         </section>
 
-        <section className="mb-6">
-          <h2 className="text-xl font-black">{STORE_NAME}</h2>
-          <p className="mb-3 text-sm font-bold text-muted-foreground">
-            Elige tu franja de recogida
-          </p>
+        <section
+          className={`mb-6 rounded-[24px] border-2 bg-white p-4 ${datos.falta("franja") ? "border-dic-error" : "border-transparent"}`}
+        >
+          <h2 className="font-cooper text-[26px] leading-tight">{STORE_NAME}</h2>
+          <p className="mb-3 text-[15px]">Elige tu franja de recogida</p>
           {franjas === null && !franjasError && (
-            <p className="font-bold text-muted-foreground">Cargando franjas…</p>
+            <p className="anim-esqueleto font-bold">Cargando franjas…</p>
           )}
           {franjasError && (
             <button
@@ -525,111 +534,144 @@ function PaginaRecoger() {
               {mensajeError({ ok: false, error: "red" })}
             </button>
           )}
-          <div className="space-y-4">
-            {Object.entries(franjasPorDia).map(([dia, lista]) => (
-              <div key={dia}>
-                <p className="mb-2 text-sm font-black">{dia}</p>
-                <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
-                  {lista.map((f) => {
-                    const lleno = f.libres < unidades;
-                    const elegida = franja === f.franja;
-                    return (
-                      <button
-                        key={f.franja}
-                        type="button"
-                        disabled={lleno || sending}
-                        aria-pressed={elegida}
-                        onClick={() => setFranja(f.franja)}
-                        className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition ${elegida ? "border-primary bg-primary text-primary-foreground" : "border-border"} ${lleno ? "opacity-30" : ""}`}
-                      >
-                        {horaLabel(f.franja)}
-                      </button>
-                    );
-                  })}
-                </div>
+          {/* A10 (recoger_07): día y hora. Solo presentación: elegir sigue siendo setFranja, como antes. */}
+          {dias.length > 0 && (
+            <>
+              <p className="mb-2 font-cooper text-[18px]">Día</p>
+              <div
+                className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1"
+                role="group"
+                aria-label="Día"
+              >
+                {dias.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={diaVisto === d}
+                    onClick={() => setDia(d)}
+                    className={`shrink-0 rounded-[16px] border-2 px-4 py-2 text-[15px] ${diaVisto === d ? "border-dic-naranja bg-dic-rosa-claro" : "border-transparent"}`}
+                  >
+                    {d}
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
+              <p className="mb-2 font-cooper text-[18px]">Hora</p>
+              <div className="grid grid-cols-4 gap-2">
+                {(franjasPorDia[diaVisto] ?? []).map((f, k) => {
+                  const lleno = f.libres < unidades;
+                  const elegida = franja === f.franja;
+                  return (
+                    <button
+                      key={f.franja}
+                      id={k === 0 ? "dato-franja" : undefined}
+                      type="button"
+                      disabled={lleno || sending}
+                      aria-pressed={elegida}
+                      onClick={() => setFranja(f.franja)}
+                      className={`h-12 rounded-[16px] border-2 text-[16px] transition ${elegida ? "border-dic-naranja bg-dic-rosa-claro" : "border-transparent"} ${lleno ? "bg-dic-gris line-through opacity-40" : ""}`}
+                    >
+                      {horaLabel(f.franja)}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {datos.falta("franja") && (
+            <p className="mt-2 text-[13px] text-dic-error">Nos falta este dato</p>
+          )}
         </section>
 
-        <h2 className="mb-3 text-xl font-black">Tus datos</h2>
-        <fieldset disabled={sending} className="grid gap-3">
+        <h2 className="mb-3 font-cooper text-[28px]">Tus datos</h2>
+        <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4">
+          <legend className="sr-only">Tus datos</legend>
           <div className="grid grid-cols-2 gap-3">
-            <Campo label="Nombre" autoComplete="given-name" value={nombre} onChange={setNombre} />
             <Campo
+              clave="nombre"
+              label="Nombre"
+              autoComplete="given-name"
+              value={nombre}
+              onChange={setNombre}
+              falta={datos.falta("nombre")}
+            />
+            <Campo
+              clave="apellidos"
               label="Apellidos"
               autoComplete="family-name"
               value={apellidos}
               onChange={setApellidos}
+              falta={datos.falta("apellidos")}
             />
           </div>
           <Campo
+            clave="email"
             label="Email"
             type="email"
             autoComplete="email"
             value={email}
             onChange={setEmail}
+            falta={datos.falta("email")}
           />
           <Campo
+            clave="telefono"
             label="Teléfono"
             type="tel"
             autoComplete="tel"
             value={telefono}
             onChange={setTelefono}
+            falta={datos.falta("telefono")}
           />
+          <p className="text-[12px]">
+            YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y
+            tus derechos en la{" "}
+            <a href="/privacidad" className="underline">
+              Política de privacidad
+            </a>
+            .
+          </p>
         </fieldset>
-        <p className="mt-2 text-[11px] font-normal text-muted-foreground">
-          YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus
-          derechos en la{" "}
-          <a href="/privacidad" className="underline">
-            Política de privacidad
-          </a>
-          .
-        </p>
 
-        <div className="card-soft mt-6 space-y-2 p-4" aria-live="polite">
-          <div className="flex justify-between text-base font-bold">
+        <div className="mt-6 space-y-2 rounded-[24px] bg-white p-4" aria-live="polite">
+          <div className="flex justify-between text-[15px]">
             <span>Productos</span>
             <span>{presupuesto ? euro(presupuesto.subtotal) : "—"}</span>
           </div>
-          <hr className="border-border" />
-          <div className="flex justify-between text-lg font-black">
-            <span>Total (IVA incluido)</span>
-            <span data-total>{presupuesto ? euro(presupuesto.total) : "—"}</span>
+          <div className="flex items-baseline justify-between border-t border-dic-marron/12 pt-2">
+            <span className="font-cooper text-2xl">
+              Total <span className="font-sans text-xs">(IVA incluido)</span>
+            </span>
+            <span className="font-cooper text-[32px]" data-total>
+              {presupuesto ? euro(presupuesto.total) : "—"}
+            </span>
           </div>
-          {cargandoPresupuesto && (
-            <p className="text-xs font-bold text-muted-foreground">Calculando…</p>
-          )}
+          {cargandoPresupuesto && <p className="text-xs opacity-70">Calculando…</p>}
         </div>
         {presupuestoError && (
-          <p className="mt-3 text-sm font-bold text-destructive">{presupuestoError}</p>
+          <p className="mt-3 text-sm font-bold text-dic-error">{presupuestoError}</p>
         )}
 
         {config ? (
           <div className="mt-5 space-y-3">
-            <label className="flex items-start gap-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={aceptaCondiciones}
-                disabled={sending}
-                onChange={(e) => setAceptaCondiciones(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand-strong)]"
-              />
-              <span>{textoConEnlaces(config.texto_casilla_condiciones)}</span>
-            </label>
-            <label className="flex items-start gap-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={aceptaComercial}
-                disabled={sending}
-                onChange={(e) => setAceptaComercial(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand-strong)]"
-              />
-              <span>{config.texto_casilla_comercial}</span>
-            </label>
+            <Casilla
+              clave="condiciones"
+              checked={aceptaCondiciones}
+              disabled={sending}
+              onChange={setAceptaCondiciones}
+              falta={datos.falta("condiciones")}
+            >
+              {textoConEnlaces(config.texto_casilla_condiciones)}
+            </Casilla>
+            <Casilla
+              clave="comercial"
+              checked={aceptaComercial}
+              disabled={sending}
+              onChange={setAceptaComercial}
+            >
+              {config.texto_casilla_comercial}
+            </Casilla>
           </div>
         ) : (
-          <p className="mt-5 text-sm font-bold text-muted-foreground">
+          <p className="mt-5 text-sm font-bold">
             {configError ? (
               <button
                 type="button"
@@ -645,74 +687,43 @@ function PaginaRecoger() {
         )}
 
         {presupuesto && franja && !cargandoPresupuesto && (
-          <p className="mt-4 text-xs font-bold text-muted-foreground">
+          <p className="mt-4 text-xs">
             {presupuesto.puede_cancelar && presupuesto.plazo_cancelacion
               ? `Producto fresco y hecho a tu gusto: no tiene derecho de desistimiento. Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.`
               : "Producto fresco y hecho a tu gusto: no tiene derecho de desistimiento y, una vez pagado, este pedido ya no se puede cancelar."}
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-3 text-sm font-bold text-destructive">
+          <p
+            role="alert"
+            className="mt-3 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-sm text-dic-error"
+          >
             {error}
           </p>
         )}
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 border-t border-border bg-card/95 px-5 pb-5 pt-3 backdrop-blur">
+      <footer className="fixed inset-x-0 bottom-0 bg-white px-5 pb-5 pt-3 shadow-[0_-8px_24px_rgba(74,28,18,0.10)]">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <button
-            type="button"
+          <Boton
+            variante="secundario"
             onClick={volverALaCesta}
             disabled={sending}
-            className="rounded-full border-2 border-border px-5 py-4 text-base font-extrabold"
+            className="h-[56px] shrink-0 px-5 text-[18px]"
           >
             Atrás
-          </button>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase text-muted-foreground">Total</p>
-            <p className="text-2xl font-black leading-none text-foreground">
-              {presupuesto ? euro(presupuesto.total) : "—"}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={!puedePagar}
-            onClick={() => void confirmar()}
-            className="rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground shadow-card transition disabled:opacity-50"
-          >
-            {sending ? "Enviando…" : "Pagar ahora"}
-          </button>
+          </Boton>
+          <BotonPagar
+            pendientes={datos.pendientes.length}
+            onMarcar={datos.ir}
+            puedePagar={puedePagar}
+            sending={sending}
+            onPagar={() => void confirmar()}
+            className="h-[56px] flex-1 text-[22px]"
+          />
         </div>
+        <p className="mt-2 text-center text-xs">🔒 Pago seguro con tarjeta o Bizum</p>
       </footer>
     </Marco>
-  );
-}
-
-function Campo({
-  label,
-  value,
-  onChange,
-  type = "text",
-  autoComplete,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-extrabold uppercase text-muted-foreground">
-        {label}
-      </span>
-      <input
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-2xl border-2 border-border bg-card px-4 py-3 text-base font-bold outline-none focus:border-primary"
-      />
-    </label>
   );
 }

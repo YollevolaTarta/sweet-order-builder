@@ -1,94 +1,148 @@
-// A3 · Recipiente PROVISIONAL por capas (crumble, crema y toppings) en colores planos.
-// Sin decisiones creativas: lo sustituyen los recursos de Comunicación en A10 (ficha B1). Solo dibuja lo
-// que se ha elegido, en el orden en que se monta, para que el cliente vea su tarta formarse.
+// A10 · Recipiente con montaje fotográfico por capas (Comunicación, T-006 §3; ficha A10 §4).
+//
+// Orden: fondo del recipiente → capas del contenido recortadas por la máscara → frente del recipiente.
+// Las capas se pintan de arriba abajo: cada una va de su borde superior al fondo y la de abajo tapa el pie
+// de la de arriba, dejando ver su borde ondulado. Altos de cada hueco: `recipientes-datos.ts`.
+//
+// Solo dibuja lo que ya está elegido: no toca el estado de la selección. Si falta una pieza en el almacén,
+// se ve lo provisional (colores planos de A3), nunca un hueco roto.
 
+import { useId, useRef, useState } from "react";
+import { useVisible } from "@/lib/visible";
 import type { FormatoId } from "@/lib/catalogo";
+import { colorFor } from "@/lib/ingredientes";
+import { medios } from "@/lib/medios";
+import { RECIPIENTES } from "@/lib/recipientes-datos";
+import { montaje } from "@/lib/montaje";
 
 const CRUMBLE = "oklch(0.78 0.07 70)";
-const VACIO = "oklch(0.96 0.01 80)";
-const BORDE = "oklch(0.35 0.03 40)";
+const LIQUIDO: Record<string, string> = {
+  leche: "#F4EFE6",
+  vegetal: "#EADFC8",
+  "matcha-leche": "#C9D9A5",
+  "matcha-vegetal": "#BFD08F",
+};
 
 export function Recipiente({
   formato,
-  crema,
-  toppings = [],
+  cremaId = null,
+  toppingIds = [],
+  liquido = null,
+  conCrumble = true,
   className = "",
   titulo,
+  decorativo = false,
 }: {
   formato: FormatoId | null;
-  /** Color de la crema (null = aún sin elegir). */
-  crema: string | null;
-  /** Colores de los toppings, en orden. */
-  toppings?: string[];
-  className?: string;
-  titulo?: string;
+  /** Crema elegida (null = aún sin elegir). */
+  cremaId?: number | null | undefined;
+  /** Toppings elegidos, en orden. */
+  toppingIds?: number[] | undefined;
+  /** Líquido del shake (leche, vegetal, matcha-leche, matcha-vegetal). */
+  liquido?: string | null | undefined;
+  /** El crumble se ve desde que hay formato (todas las tartas empiezan igual); false = recipiente vacío. */
+  conCrumble?: boolean | undefined;
+  className?: string | undefined;
+  titulo?: string | undefined;
+  /** Dentro de un botón que ya se nombra solo: oculto a lectores de pantalla. */
+  decorativo?: boolean | undefined;
 }) {
   const f = formato ?? "lata";
-  const capas = [
-    { color: CRUMBLE, alto: f === "abierta" ? 14 : 18 },
-    { color: crema ?? VACIO, alto: f === "abierta" ? 22 : 34 },
-    ...(toppings.length ? toppings : [null]).map((c) => ({
-      color: c ?? VACIO,
-      alto: f === "abierta" ? 8 : 14,
-    })),
-  ];
-  // Caja de dibujo común; cada formato define su silueta y el hueco donde van las capas.
-  const forma = {
-    abierta: { x: 20, y: 70, w: 120, h: 50, rx: 24 },
-    lata: { x: 40, y: 30, w: 80, h: 100, rx: 10 },
-    shake: { x: 48, y: 20, w: 64, h: 120, rx: 8 },
-    vaso: { x: 50, y: 50, w: 60, h: 80, rx: 6 },
-  }[f];
-  let base = forma.y + forma.h;
+  const d = RECIPIENTES[f];
+  const id = useId().replace(/:/g, "");
+  const ref = useRef<SVGSVGElement>(null);
+  const visible = useVisible(ref);
+  const [fallos, setFallos] = useState<Record<string, true>>({});
+  const falla = (k: string) => setFallos((x) => (x[k] ? x : { ...x, [k]: true }));
   const etiqueta = titulo ?? `Recipiente ${f}`;
+
+  const { capas: m, ancho, borde } = montaje(f, { cremaId, toppingIds, liquido, conCrumble });
+  const pos = m.map((c) => ({
+    ...c,
+    src:
+      c.tipo === "crumble"
+        ? medios.crumble()
+        : c.tipo === "liquido"
+          ? medios.liquido(c.liquido)
+          : medios.capa(c.id),
+    color:
+      c.tipo === "crumble"
+        ? CRUMBLE
+        : c.tipo === "liquido"
+          ? (LIQUIDO[c.liquido] ?? "#F4EFE6")
+          : colorFor(String(c.id)),
+  }));
+  const capas = pos;
+
   return (
-    <svg viewBox="0 0 160 150" role="img" aria-label={etiqueta} className={className}>
-      <title>{etiqueta}</title>
+    <svg
+      ref={ref}
+      viewBox="0 0 1024 1024"
+      {...(decorativo ? { "aria-hidden": true } : { role: "img", "aria-label": etiqueta })}
+      className={className}
+      data-recipiente={f}
+      data-capas={capas.map((c) => c.clave).join(",")}
+    >
+      {!decorativo && <title>{etiqueta}</title>}
       <defs>
-        <clipPath id={`clip-${f}`}>
-          <rect x={forma.x} y={forma.y} width={forma.w} height={forma.h} rx={forma.rx} />
+        <clipPath id={`m-${id}`}>
+          <polygon points={d.mascara} />
         </clipPath>
       </defs>
-      <rect x={forma.x} y={forma.y} width={forma.w} height={forma.h} rx={forma.rx} fill={VACIO} />
-      <g clipPath={`url(#clip-${f})`}>
-        {capas.map((c, i) => {
-          base -= c.alto;
-          return (
-            <rect
-              key={i}
-              x={forma.x}
-              y={base}
-              width={forma.w}
-              height={c.alto}
-              fill={c.color}
-              data-capa={i}
-            />
-          );
-        })}
-      </g>
-      <rect
-        x={forma.x}
-        y={forma.y}
-        width={forma.w}
-        height={forma.h}
-        rx={forma.rx}
-        fill="none"
-        stroke={BORDE}
-        strokeWidth={2}
-      />
-      {f === "shake" && (
-        <line x1={95} y1={6} x2={86} y2={60} stroke={BORDE} strokeWidth={4} strokeLinecap="round" />
+      {!visible || fallos["fondo"] ? (
+        <polygon
+          points={d.mascara}
+          fill="#FFFFFF"
+          stroke="#4A1C12"
+          strokeOpacity={0.25}
+          strokeWidth={6}
+        />
+      ) : (
+        <image
+          href={medios.recipiente(f, "fondo")}
+          width={1024}
+          height={1024}
+          onError={() => falla("fondo")}
+        />
       )}
-      {f === "lata" && (
-        <rect
-          x={forma.x - 4}
-          y={forma.y - 6}
-          width={forma.w + 8}
-          height={8}
-          rx={3}
-          fill="none"
-          stroke={BORDE}
-          strokeWidth={2}
+      {visible && (
+        <g clipPath={`url(#m-${id})`}>
+          {/* De arriba abajo: la capa inferior se pinta después y tapa el pie de la superior. */}
+          {[...pos]
+            .reverse()
+            .map((c) =>
+              fallos[c.clave] ? (
+                <rect
+                  key={c.clave}
+                  x={d.caja.x0}
+                  y={c.y + borde}
+                  width={ancho}
+                  height={c.alto - borde}
+                  fill={c.color}
+                  data-capa={c.clave}
+                />
+              ) : (
+                <image
+                  key={c.clave}
+                  href={c.src}
+                  x={d.caja.x0}
+                  y={c.y}
+                  width={ancho}
+                  height={c.alto}
+                  preserveAspectRatio="xMidYMin slice"
+                  onError={() => falla(c.clave)}
+                  data-capa={c.clave}
+                />
+              ),
+            )}
+        </g>
+      )}
+      {visible && !fallos["frente"] && (
+        <image
+          href={medios.recipiente(f, "frente")}
+          width={1024}
+          height={1024}
+          onError={() => falla("frente")}
         />
       )}
     </svg>

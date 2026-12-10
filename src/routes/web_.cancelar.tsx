@@ -361,18 +361,19 @@ const VACIA: Respuesta = {
 };
 
 function Titulo({ children }: { children: ReactNode }) {
-  return <h1 className="text-3xl font-black leading-tight">{children}</h1>;
+  return <h1 className="font-cooper text-[34px] leading-tight">{children}</h1>;
 }
 
 function Marco({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background" style={{ fontFamily: FUENTE_SISTEMA }}>
+    // A10: diseño de Comunicación (T-006, cancelar_01–06). Solo presentación; la letra del texto, la del sistema.
+    <div className="a10 flex min-h-dvh flex-col" style={{ fontFamily: FUENTE_SISTEMA }}>
       <header className="px-5 pt-4">
         <Link to="/web" className="inline-flex items-center py-1">
-          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-7 w-auto" />
+          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-9 w-auto" />
         </Link>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 space-y-5 px-5 pb-12 pt-8 text-base leading-relaxed [&_a]:underline">
+      <main className="a10-tarjeta mx-auto my-8 w-[calc(100%-2rem)] max-w-xl flex-1 space-y-5 text-base leading-relaxed [&_a]:underline">
         {children}
       </main>
     </div>

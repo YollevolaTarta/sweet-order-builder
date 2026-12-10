@@ -221,3 +221,25 @@
 @media (prefers-reduced-motion: reduce) {
   .dic *, .dic *::before, .dic *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- A10 · Diseño de Comunicación (T-006) en pago, cancelación y kiosko. Solo presentación ---------- */
+.a10 { background: var(--color-dic-rosa); color: var(--color-dic-marron); }
+.a10 .a10-tarjeta { width: 100%; max-width: 34rem; border-radius: 28px; background: #fff; padding: 28px 22px; }
+.a10 :is(.text-2xl, .text-3xl).font-black { font-family: var(--font-cooper); font-weight: 400; font-size: 30px; line-height: 1.1; }
+.a10 :is(button, a).rounded-full { font-family: var(--font-cooper); font-weight: 400; }
+.a10 .bg-yllt-naranja, .a10 .bg-primary { background: var(--color-dic-naranja); color: var(--color-dic-rosa-claro); }
+.a10 .bg-warn-soft { background: var(--color-dic-rosa-claro); }
+.a10 .text-destructive { color: var(--color-dic-error); }
+.a10 .text-yllt-naranja { color: var(--color-dic-naranja); }
+/* Kiosko (Z3P 27", 1080 × 1920 en vertical): botones grandes y la acción principal abajo. */
+.dic[data-motor="kiosko"] { font-size: 18px; }
+.dic[data-motor="kiosko"] .h-\[58px\] { height: 112px; font-size: 34px; }
+.dic[data-motor="kiosko"] .h-11 { height: 64px; font-size: 22px; }
+/* Kiosko: lo elegido se queda arriba a la vista y las opciones, debajo (pantalla de pie, inclinada). */
+@media (orientation: portrait) and (min-height: 1400px) {
+  .dic[data-motor="kiosko"] .a10-vista { position: sticky; top: 0; z-index: 5; }
+  .dic[data-motor="kiosko"] .a10-vista svg { max-width: 420px; }
+}
+/* Con la barra fija abajo, lo que recibe el foco (o se desplaza a la vista) no queda tapado por ella. */
+.dic[data-motor] :is(button, input) { scroll-margin-bottom: 150px; scroll-margin-top: 24px; }
+

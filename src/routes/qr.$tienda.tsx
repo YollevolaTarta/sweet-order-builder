@@ -35,6 +35,8 @@ import { supabaseYLLT } from "@/lib/supabase-yllt";
 import { SiteFooter } from "@/components/site-footer";
 import { CookieConsent } from "@/components/cookie-consent";
 import { Motor } from "@/components/motor/Motor";
+import { BotonPagar, Campo, Casilla, usePendientes } from "@/components/motor/formulario";
+import { Boton } from "@/components/diciembre/piezas";
 import { useCatalogo, vaciarCestaGuardada } from "@/lib/motor/hooks";
 import { leerCesta } from "@/lib/motor/persistencia";
 import { itemValido, type ItemMotor } from "@/lib/motor/estado";
@@ -87,11 +89,14 @@ function Pend({ t }: { t: Texto }) {
 
 function Marco({ tienda, children }: { tienda: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="dic flex min-h-dvh flex-col bg-dic-rosa">
       <header className="flex items-center justify-between px-5 pt-4">
         <Link to="/qr/$tienda" params={{ tienda }} className="inline-flex items-center py-1">
-          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-7 w-auto" />
+          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-9 w-auto" />
         </Link>
+        <span className="rounded-full bg-dic-rosa-claro px-4 py-1.5 text-[14px]">
+          📍 {tienda.replace(/_/g, " ")}
+        </span>
       </header>
       {children}
       <SiteFooter />
@@ -269,6 +274,13 @@ function PaginaQr() {
     !presupuestoError &&
     !cargandoPresupuesto;
 
+  // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente.
+  const datos = usePendientes([
+    { clave: "nombre", ok: nombre.trim().length > 1 },
+    { clave: "email", ok: emailOk },
+    { clave: "condiciones", ok: aceptaCondiciones },
+  ]);
+
   const confirmar = async () => {
     if (enCurso.current || !puedePagar || !presupuesto || !config) return;
     enCurso.current = true;
@@ -369,7 +381,7 @@ function PaginaQr() {
         <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
           {done.numero ? (
             <>
-              <p className="text-lg font-bold text-muted-foreground">Tu pedido es el</p>
+              <p className="text-lg">Tu pedido es el</p>
               <div className="flex items-center gap-4">
                 <img
                   src="/brand/yllt-sello.png"
@@ -377,15 +389,13 @@ function PaginaQr() {
                   aria-hidden="true"
                   className="h-14 w-14 object-contain"
                 />
-                <p className="animate-pop font-display text-7xl font-bold text-yllt-naranja">
-                  {done.numero}
-                </p>
+                <p className="animate-pop font-cooper text-8xl text-dic-naranja">{done.numero}</p>
               </div>
             </>
           ) : (
-            <p className="text-2xl font-black">Pedido recibido, pendiente de pago</p>
+            <p className="font-cooper text-3xl">Pedido recibido, pendiente de pago</p>
           )}
-          <p className="max-w-xs text-lg font-bold">{AVISO_LISTO.texto}</p>
+          <p className="max-w-xs rounded-[20px] bg-white px-5 py-4 text-lg">{AVISO_LISTO.texto}</p>
           <button
             type="button"
             onClick={() => {
@@ -394,7 +404,7 @@ function PaginaQr() {
               setVista("elegir");
               setMotorKey((k) => k + 1);
             }}
-            className="mt-6 rounded-full bg-primary px-8 py-4 text-lg font-extrabold text-primary-foreground shadow-card"
+            className="mt-6 h-[58px] rounded-full bg-dic-naranja px-8 font-cooper text-[22px] text-dic-rosa-claro"
           >
             Hacer un pedido nuevo
           </button>
@@ -413,7 +423,7 @@ function PaginaQr() {
         >
           {errorAbierto ? (
             <>
-              <p className="text-xl font-black">{mensajeError({ ok: false, error: "red" })}</p>
+              <p className="font-cooper text-2xl">{mensajeError({ ok: false, error: "red" })}</p>
               <button
                 type="button"
                 className="font-black underline"
@@ -423,7 +433,7 @@ function PaginaQr() {
               </button>
             </>
           ) : (
-            <p className="max-w-xs text-2xl font-black">
+            <p className="max-w-xs rounded-[24px] bg-white px-6 py-8 font-cooper text-[28px] leading-tight">
               <Pend t={QR_NO_DISPONIBLE} />
             </p>
           )}
@@ -436,7 +446,7 @@ function PaginaQr() {
     return (
       <Marco tienda={tienda}>
         <main className="flex-1 px-5 pt-6" role="status">
-          <p className="font-bold text-muted-foreground">Cargando…</p>
+          <p className="anim-esqueleto font-bold">Cargando…</p>
         </main>
       </Marco>
     );
@@ -461,100 +471,105 @@ function PaginaQr() {
 
   return (
     <Marco tienda={tienda}>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-40 pt-5" data-vista="checkout">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-44 pt-5" data-vista="checkout">
         {presupuesto?.pago_simulado && (
-          <p className="mb-4 rounded-xl bg-warn-soft px-4 py-3 text-center text-sm font-black uppercase tracking-wide text-foreground">
+          <p className="mb-4 rounded-[14px] bg-dic-naranja px-4 py-2 text-center text-sm uppercase tracking-wide text-dic-rosa-claro">
             MODO PRUEBAS — no se cobra
           </p>
         )}
-        <h1 className="mb-4 text-3xl font-black leading-tight">Tu pedido</h1>
+        <h1 className="mb-4 font-cooper text-[36px] leading-tight">Tu pedido</h1>
 
-        <section className="card-soft mb-6 space-y-2 p-4" aria-label="Tu cesta">
-          <ul className="space-y-2">
+        <section className="mb-6 space-y-3 rounded-[24px] bg-white p-4" aria-label="Tu cesta">
+          <ul className="space-y-3">
             {lineas.map((l) => (
-              <li key={l.uid} className="flex items-start justify-between gap-3">
+              <li
+                key={l.uid}
+                className="flex items-start justify-between gap-3 border-b border-dic-marron/10 pb-3 last:border-0"
+              >
                 <span>
-                  <span className="block font-black">{l.titulo}</span>
+                  <span className="block font-cooper text-[20px] leading-tight">{l.titulo}</span>
                   {l.detalle.length > 0 && (
-                    <span className="block text-sm font-bold text-muted-foreground">
-                      {l.detalle.join(" · ")}
-                    </span>
+                    <span className="block text-[13px]">{l.detalle.join(" · ")}</span>
                   )}
                 </span>
-                <span className="shrink-0 font-black">
+                <span className="shrink-0 font-cooper text-[20px]">
                   {l.precio !== null ? euro(l.precio) : "—"}
                 </span>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={volverALaCesta}
-            disabled={sending}
-            className="font-black underline"
-          >
+          <button type="button" onClick={volverALaCesta} disabled={sending} className="underline">
             Cambiar mi cesta
           </button>
         </section>
 
-        <h2 className="mb-3 text-xl font-black">Tus datos</h2>
-        <fieldset disabled={sending} className="grid gap-3">
-          <Campo label="Nombre" autoComplete="given-name" value={nombre} onChange={setNombre} />
+        <h2 className="mb-3 font-cooper text-[28px]">Tus datos</h2>
+        <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4">
+          <legend className="sr-only">Tus datos</legend>
           <Campo
+            clave="nombre"
+            label="Nombre"
+            autoComplete="given-name"
+            value={nombre}
+            onChange={setNombre}
+            falta={datos.falta("nombre")}
+          />
+          <Campo
+            clave="email"
             label="Email"
             type="email"
             autoComplete="email"
             value={email}
             onChange={setEmail}
+            falta={datos.falta("email")}
           />
+          <p className="text-[12px]">
+            YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y
+            tus derechos en la{" "}
+            <a href="/privacidad" className="underline">
+              Política de privacidad
+            </a>
+            .
+          </p>
         </fieldset>
-        <p className="mt-2 text-[11px] font-normal text-muted-foreground">
-          YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus
-          derechos en la{" "}
-          <a href="/privacidad" className="underline">
-            Política de privacidad
-          </a>
-          .
-        </p>
 
-        <div className="card-soft mt-6 space-y-2 p-4" aria-live="polite">
-          <div className="flex justify-between text-lg font-black">
-            <span>Total (IVA incluido)</span>
-            <span data-total>{presupuesto ? euro(presupuesto.total) : "—"}</span>
+        <div className="mt-6 rounded-[24px] bg-white p-4" aria-live="polite">
+          <div className="flex items-baseline justify-between">
+            <span className="font-cooper text-2xl">
+              Total <span className="font-sans text-xs">(IVA incluido)</span>
+            </span>
+            <span className="font-cooper text-[32px]" data-total>
+              {presupuesto ? euro(presupuesto.total) : "—"}
+            </span>
           </div>
-          {cargandoPresupuesto && (
-            <p className="text-xs font-bold text-muted-foreground">Calculando…</p>
-          )}
+          {cargandoPresupuesto && <p className="text-xs opacity-70">Calculando…</p>}
         </div>
         {presupuestoError && (
-          <p className="mt-3 text-sm font-bold text-destructive">{presupuestoError}</p>
+          <p className="mt-3 text-sm font-bold text-dic-error">{presupuestoError}</p>
         )}
 
         {config ? (
           <div className="mt-5 space-y-3">
-            <label className="flex items-start gap-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={aceptaCondiciones}
-                disabled={sending}
-                onChange={(e) => setAceptaCondiciones(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand-strong)]"
-              />
-              <span>{textoConEnlaces(config.texto_casilla_condiciones)}</span>
-            </label>
-            <label className="flex items-start gap-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={aceptaComercial}
-                disabled={sending}
-                onChange={(e) => setAceptaComercial(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand-strong)]"
-              />
-              <span>{config.texto_casilla_comercial}</span>
-            </label>
+            <Casilla
+              clave="condiciones"
+              checked={aceptaCondiciones}
+              disabled={sending}
+              onChange={setAceptaCondiciones}
+              falta={datos.falta("condiciones")}
+            >
+              {textoConEnlaces(config.texto_casilla_condiciones)}
+            </Casilla>
+            <Casilla
+              clave="comercial"
+              checked={aceptaComercial}
+              disabled={sending}
+              onChange={setAceptaComercial}
+            >
+              {config.texto_casilla_comercial}
+            </Casilla>
           </div>
         ) : (
-          <p className="mt-5 text-sm font-bold text-muted-foreground">
+          <p className="mt-5 text-sm font-bold">
             {configError ? (
               <button
                 type="button"
@@ -570,67 +585,36 @@ function PaginaQr() {
         )}
 
         {error && (
-          <p role="alert" className="mt-3 text-sm font-bold text-destructive">
+          <p
+            role="alert"
+            className="mt-3 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-sm text-dic-error"
+          >
             {error}
           </p>
         )}
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 border-t border-border bg-card/95 px-5 pb-5 pt-3 backdrop-blur">
+      <footer className="fixed inset-x-0 bottom-0 bg-white px-5 pb-5 pt-3 shadow-[0_-8px_24px_rgba(74,28,18,0.10)]">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <button
-            type="button"
+          <Boton
+            variante="secundario"
             onClick={volverALaCesta}
             disabled={sending}
-            className="rounded-full border-2 border-border px-5 py-4 text-base font-extrabold"
+            className="h-[56px] shrink-0 px-5 text-[18px]"
           >
             Atrás
-          </button>
-          <div className="flex-1">
-            <p className="text-[11px] font-bold uppercase text-muted-foreground">Total</p>
-            <p className="text-2xl font-black leading-none text-foreground">
-              {presupuesto ? euro(presupuesto.total) : "—"}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={!puedePagar}
-            onClick={() => void confirmar()}
-            className="rounded-full bg-yllt-naranja px-7 py-4 text-lg font-extrabold text-yllt-naranja-foreground shadow-card transition disabled:opacity-50"
-          >
-            {sending ? "Enviando…" : "Pagar ahora"}
-          </button>
+          </Boton>
+          <BotonPagar
+            pendientes={datos.pendientes.length}
+            onMarcar={datos.ir}
+            puedePagar={puedePagar}
+            sending={sending}
+            onPagar={() => void confirmar()}
+            className="h-[56px] flex-1 text-[22px]"
+          />
         </div>
+        <p className="mt-2 text-center text-xs">🔒 Pago seguro con tarjeta o Bizum</p>
       </footer>
     </Marco>
-  );
-}
-
-function Campo({
-  label,
-  value,
-  onChange,
-  type = "text",
-  autoComplete,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-extrabold uppercase text-muted-foreground">
-        {label}
-      </span>
-      <input
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-2xl border-2 border-border bg-card px-4 py-3 text-base font-bold outline-none focus:border-primary"
-      />
-    </label>
   );
 }

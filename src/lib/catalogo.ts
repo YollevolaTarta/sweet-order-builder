@@ -51,6 +51,8 @@ export type RecetaCat = {
   precio_shake: number;
   alergenos: AlergenoCat[];
   media_url: string | null;
+  /** A10 (M65): línea de sabor de Comunicación; null si no hay. */
+  descripcion: string | null;
   destacado: boolean;
 };
 export type PackCat = {
@@ -66,6 +68,8 @@ export type PackCat = {
   recetas: { id: number; orden: number; nombre: string; media_url: string | null }[];
   alergenos: AlergenoCat[];
   media_url: string | null;
+  /** A10 (M65): descripción del pack de Comunicación; null si no hay. */
+  descripcion: string | null;
   destacado: boolean;
 };
 export type Catalogo = {
@@ -165,6 +169,7 @@ function receta(v: unknown): RecetaCat | null {
     precio_shake: precios[2]!,
     alergenos: alergenos(v.alergenos),
     media_url: texto(v.media_url),
+    descripcion: texto(v.descripcion),
     destacado: !!v.destacado,
   };
 }
@@ -197,6 +202,7 @@ function pack(v: unknown): PackCat | null {
     recetas: recetas.sort((a, b) => a.orden - b.orden),
     alergenos: alergenos(v.alergenos),
     media_url: texto(v.media_url),
+    descripcion: texto(v.descripcion),
     destacado: !!v.destacado,
   };
 }

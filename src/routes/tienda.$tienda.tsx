@@ -7,6 +7,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { euro } from "@/lib/menu";
 import { Motor } from "@/components/motor/Motor";
+import { Boton } from "@/components/diciembre/piezas";
 import { KIOSKO_INACTIVIDAD_S, useCatalogo } from "@/lib/motor/hooks";
 import type { EstadoMotor } from "@/lib/motor/estado";
 import { resumenCesta } from "@/lib/motor/pedido";
@@ -52,11 +53,17 @@ function Kiosko() {
   const res = cobro && cat && reglas ? resumenCesta(cobro, reglas, cat) : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background" data-kiosko={tienda}>
-      <header className="flex items-center justify-between px-6 pt-5">
-        <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-8 w-auto" />
+    <div
+      className="dic flex min-h-dvh select-none flex-col bg-dic-rosa text-[18px]"
+      data-kiosko={tienda}
+    >
+      <header className="flex items-center justify-between px-8 pt-6">
+        <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-12 w-auto" />
+        <span className="rounded-full bg-dic-rosa-claro px-5 py-2 text-[18px]">
+          📍 {tienda.replace(/_/g, " ")}
+        </span>
       </header>
-      <main className="flex-1 px-6 pb-10 pt-6">
+      <main className="flex-1 px-8 pb-10 pt-6">
         <div hidden={!!cobro}>
           <Motor
             key={cliente}
@@ -69,52 +76,49 @@ function Kiosko() {
         </div>
         {cobro && (
           <section className="mx-auto max-w-3xl space-y-5" data-vista="cobro">
-            <h1 className="text-2xl font-black">Tu pedido</h1>
-            <ul className="card-soft space-y-3 p-5">
+            <h1 className="font-cooper text-[44px] leading-tight">Tu pedido</h1>
+            <ul className="space-y-3 rounded-[28px] bg-white p-6">
               {res?.lineas.map((l) => (
-                <li key={l.uid} className="flex items-start justify-between gap-3">
+                <li
+                  key={l.uid}
+                  className="flex items-start justify-between gap-3 border-b border-dic-marron/10 pb-3 last:border-0"
+                >
                   <span>
-                    <span className="block font-black">{l.titulo}</span>
+                    <span className="block font-cooper text-[26px] leading-tight">{l.titulo}</span>
                     {l.detalle.length > 0 && (
-                      <span className="block text-sm font-bold text-muted-foreground">
-                        {l.detalle.join(" · ")}
-                      </span>
+                      <span className="block text-[16px]">{l.detalle.join(" · ")}</span>
                     )}
                   </span>
-                  <span className="shrink-0 font-black">
+                  <span className="shrink-0 font-cooper text-[26px]">
                     {l.precio !== null ? euro(l.precio) : "—"}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="flex justify-between text-xl font-black">
+            <p className="flex justify-between rounded-[28px] bg-white px-6 py-4 font-cooper text-[36px]">
               <span>Total</span>
               <span data-total>{res?.subtotal !== null && res ? euro(res.subtotal) : "—"}</span>
             </p>
             {/* Marcador técnico: el kiosko no se pone en servicio hasta la línea C (Dirección, 08/12/2026). */}
             <div
               role="note"
-              className="rounded-xl border-2 border-dashed border-border p-4 text-sm font-bold"
+              className="rounded-[20px] border-2 border-dashed border-dic-marron/40 bg-dic-rosa-claro p-5 text-[16px]"
               data-marcador="cobro"
             >
               Cobro en tienda (TPV o efectivo) pendiente de la línea C. Provisional: este kiosko no
               crea pedidos.
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Boton
+                variante="secundario"
                 onClick={() => setCobro(null)}
-                className="rounded-full border-2 border-border py-4 text-lg font-black"
+                className="h-[112px] text-[30px]"
               >
                 Volver a la cesta
-              </button>
-              <button
-                type="button"
-                onClick={nuevoCliente}
-                className="rounded-full border-2 border-border py-4 text-lg font-black"
-              >
+              </Boton>
+              <Boton variante="secundario" onClick={nuevoCliente} className="h-[112px] text-[30px]">
                 Empezar de nuevo
-              </button>
+              </Boton>
             </div>
           </section>
         )}

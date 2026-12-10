@@ -18,6 +18,7 @@ import { track } from "@/lib/meta-pixel";
 import { cargarCiclo, estadoKit, type Ciclo } from "@/lib/ciclo";
 import { CookieConsent } from "@/components/cookie-consent";
 import { Motor } from "@/components/motor/Motor";
+import { BotonPagar, Casilla, NOS_FALTA, usePendientes } from "@/components/motor/formulario";
 import { useCatalogo } from "@/lib/motor/hooks";
 import { leerCesta } from "@/lib/motor/persistencia";
 import { kitServidor, resumenKit } from "@/lib/motor/pedido";
@@ -204,6 +205,18 @@ function PaginaKit() {
   const quoteActual = quoteFor === firma && !quoteLoading && !quoteError && cpCompleto;
   const puedePagar = comprable && kits.length >= 1 && !!config && aceptaCondiciones && clienteOk && entregaOk && !!presupuesto?.fecha_envio && quoteActual && !sending;
 
+  // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente.
+  const faltan = usePendientes([
+    { clave: "nombre", ok: cliente.nombre.trim().length > 1 },
+    { clave: "apellidos", ok: cliente.apellidos.trim().length > 1 },
+    { clave: "email", ok: emailOk },
+    { clave: "telefono", ok: telOk },
+    { clave: "direccion", ok: cliente.direccion.trim().length > 3 },
+    { clave: "codigo_postal", ok: cpCompleto },
+    { clave: "ciudad", ok: cliente.ciudad.trim().length > 1 },
+    { clave: "condiciones", ok: aceptaCondiciones },
+  ]);
+
   async function confirmar() {
     if (enCurso.current || !puedePagar || !presupuesto || !config || !presupuesto.fecha_envio) return;
     enCurso.current = true;
@@ -322,9 +335,11 @@ function PaginaKit() {
               <legend className="sr-only">Tus datos y dirección de envío</legend>
               {CAMPOS.map((f) => <label key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}>
                 <span className="mb-1.5 block text-[15px]">{f.label}</span>
-                <input type={f.type} autoComplete={f.autoComplete} value={cliente[f.key]} required placeholder={f.ejemplo} inputMode={f.key === "codigo_postal" ? "numeric" : undefined}
+                <input id={`dato-${f.key}`} type={f.type} autoComplete={f.autoComplete} value={cliente[f.key]} required placeholder={f.ejemplo} inputMode={f.key === "codigo_postal" ? "numeric" : undefined}
+                  aria-invalid={faltan.falta(f.key) || undefined}
                   onChange={(e) => setCliente((c) => ({ ...c, [f.key]: e.target.value }))}
-                  className="h-12 w-full rounded-[12px] border-2 border-transparent bg-dic-rosa-claro px-4 text-base outline-none placeholder:text-dic-marron/40 focus:border-dic-marron focus:bg-white lg:h-[52px] lg:rounded-[14px]" />
+                  className={`h-12 w-full rounded-[12px] border-2 bg-dic-rosa-claro px-4 text-base outline-none placeholder:text-dic-marron/40 focus:border-dic-marron focus:bg-white lg:h-[52px] lg:rounded-[14px] ${faltan.falta(f.key) ? "border-dic-error bg-white" : "border-transparent"}`} />
+                {faltan.falta(f.key) && <span className="mt-1 block text-[13px] text-dic-error">{NOS_FALTA}</span>}
               </label>)}
               <p className="text-xs sm:col-span-2">YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus derechos en la <a href="/privacidad" className="underline">Política de privacidad</a>.</p>
             </fieldset>
@@ -348,10 +363,10 @@ function PaginaKit() {
             <button type="button" onClick={() => setInfo(true)} className="flex w-full items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-4 text-left">
               <span><span className="block font-cooper text-[19px] leading-6">Revisa la información alimentaria de tu pedido</span><span className="mt-1 block text-[13px]">Ingredientes, alérgenos y trazas de cada tarta</span></span><span aria-hidden="true">→</span>
             </button>
-            <label className="flex items-start gap-3 rounded-[16px] bg-white px-4 py-3.5 text-[14px]"><input type="checkbox" checked={aceptaCondiciones} disabled={sending} onChange={(e) => setAceptaCondiciones(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-dic-naranja" /><span>{config.texto_casilla_condiciones}</span></label>
+            <Casilla clave="condiciones" checked={aceptaCondiciones} disabled={sending} onChange={setAceptaCondiciones} falta={faltan.falta("condiciones")}>{config.texto_casilla_condiciones}</Casilla>
             <label className="flex items-start gap-3 rounded-[16px] bg-white px-4 py-3.5 text-[14px]"><input type="checkbox" checked={aceptaComercial} disabled={sending} onChange={(e) => setAceptaComercial(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-dic-naranja" /><span>{config.texto_casilla_comercial}</span></label>
             {presupuesto && quoteActual && <p className="px-1 text-sm">{presupuesto.puede_cancelar && presupuesto.plazo_cancelacion ? `Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.` : "Una vez pagado, este pedido ya no se puede cancelar."}</p>}
-            <Boton type="submit" disabled={!puedePagar} className="h-[58px] w-full text-[24px]">{sending ? "Enviando…" : "Pagar ahora"}</Boton>
+            <BotonPagar pendientes={faltan.pendientes.length} onMarcar={faltan.ir} puedePagar={puedePagar} sending={sending} className="h-[58px] w-full text-[24px]" />
             <p className="text-center text-xs">El pago se hace en la página segura del banco.</p>
             {error && <p role="alert" className="flex items-start gap-2 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-[14px] text-dic-error"><span aria-hidden="true" className="font-bold">!</span><span>{error}</span></p>}
           </div>
