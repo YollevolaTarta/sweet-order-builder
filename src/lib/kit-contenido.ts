@@ -13,10 +13,13 @@ export const META_KIT = {
   ),
 };
 
-export const TITULO_ELIGE = pendiente("Elige tu kit");
-export const SUBTITULO_ELIGE = pendiente(
-  "Kits diseñados por nosotros o crea el tuyo con 4 tartas. Puedes pedir varios.",
-);
+// A10.2 · Textos de Comunicación (textos-configurador §1.1, kit.portada.recetas). «Seis» va escrito:
+// si cambia el número de recetas del kit, hay que cambiar también este titular.
+export const TITULO_ELIGE: Texto = { texto: "Seis tartas para combinar", validado: true };
+export const SUBTITULO_ELIGE: Texto = {
+  texto: "Elige un kit listo para jugar o monta el tuyo, tarta a tarta. Puedes repetir.",
+  validado: true,
+};
 
 /** Preguntas de la landing con las dos que solo valían para el tablero de diciembre, pendientes. */
 export const PREGUNTAS_KIT: { p: string; r: Texto }[] = PREGUNTAS.map((q) =>
@@ -48,8 +51,6 @@ export const PREGUNTAS_KIT: { p: string; r: Texto }[] = PREGUNTAS.map((q) =>
 export const CONDICIONES_KIT = pendiente("Condiciones del kit pendientes de Legal.");
 
 /** Entrega prevista tras la expedición (SEUR y Legal). */
-export const ENTREGA_PREVISTA = pendiente("Entrega prevista el día siguiente a la salida.");
-
 /** Lista de contenido sin validar de /kit. Para publicar tiene que estar vacía (B8). */
 export function pendientesKit(): string[] {
   const p = pendientesDePublicar().filter((x) => !/^Pregunta \d+$/.test(x));
@@ -61,7 +62,6 @@ export function pendientesKit(): string[] {
     ["Título de «Elige»", TITULO_ELIGE],
     ["Subtítulo de «Elige»", SUBTITULO_ELIGE],
     ["Condiciones del kit", CONDICIONES_KIT],
-    ["Entrega prevista", ENTREGA_PREVISTA],
   ] as const)
     if (!t.validado) p.push(nombre);
   return p;

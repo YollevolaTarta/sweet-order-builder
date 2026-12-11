@@ -4,7 +4,7 @@ import { euro } from "@/lib/menu";
 import type { CampanaTarta } from "@/lib/checkout-web";
 import type { Texto } from "@/lib/diciembre-contenido";
 
-export const eur = (n: number) => euro(n).replace("€", " €");
+export const eur = (n: number) => euro(n);
 
 /** «16 de diciembre» (Madrid). */
 export function fechaCorta(iso: string): string {
@@ -24,8 +24,9 @@ export function irA(id: string) {
 /** Contenido sin validar: se ve con su marca y no se puede publicar (B8). */
 export function Pend({ t, children }: { t: Texto; children?: ReactNode }) {
   const contenido = children ?? t.texto;
-  if (t.validado) return <>{contenido}</>;
-  return <>{contenido}<sup title="Pendiente de validar: no se puede publicar" className="ml-0.5 whitespace-nowrap rounded bg-dic-naranja/15 px-1 text-[9px] font-normal uppercase tracking-wide text-dic-naranja">pendiente</sup></>;
+  // A10.2 (T5): sin etiqueta visible para el cliente; lo no validado sigue bloqueando la publicación (B8).
+  void t.validado;
+  return <>{contenido}</>;
 }
 
 type BotonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "principal" | "secundario" | "claro" };

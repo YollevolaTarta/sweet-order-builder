@@ -25,7 +25,7 @@ export type AlergenosByCode = Record<string, Alergeno>;
 
 export const TOPPING_CATEGORIES: { id: ToppingCategory; name: string }[] = [
   { id: "mermelada", name: "Mermeladas" },
-  { id: "frutos_secos", name: "Cremas de frutos secos" },
+  { id: "frutos_secos", name: "Cremas de frutos de cáscara" },
   { id: "mousse", name: "Mousses" },
 ];
 

@@ -26,6 +26,18 @@ export const medios = {
   crumble: () => url("recipientes", "cfg_crumble_capa.webp"),
   /** Líquido del shake: leche, vegetal, matcha-leche o matcha-vegetal. */
   liquido: (id: string) => url("recipientes", `cfg_liquido_${id}.webp`),
+  /** A10.2 · Portada en vídeo de un recorrido (MP4 sin sonido) y su póster (WebP). */
+  portada: (r: "kit" | "kiosko", o: "vertical" | "horizontal", tipo: "mp4" | "webp") =>
+    url("portadas", `cfg_portada_${r}_${o}.${tipo}`),
+};
+
+/** A10.2 · Portada de /kit (sustituye al vídeo de diciembre). */
+export const PORTADA_KIT = {
+  movil: medios.portada("kit", "vertical", "mp4"),
+  escritorio: medios.portada("kit", "horizontal", "mp4"),
+  posterMovil: medios.portada("kit", "vertical", "webp"),
+  posterEscritorio: medios.portada("kit", "horizontal", "webp"),
+  alt: "Tartas de Yo Llevo la Tarta",
 };
 
 /** Foto de referencia del kit (la del kit 13, decisión de Dirección del 10/12): solo imagen, no un kit prediseñado. */

@@ -7,6 +7,7 @@ import {
 } from "@/lib/diciembre-contenido";
 import { Boton, Pend, eur, irA } from "./piezas";
 import { VideoFondo } from "./video-fondo";
+import { PORTADA_KIT } from "@/lib/medios";
 
 export type DatosPagina = {
   precio: number | null; n_tartas: number; n_recetas: number;
@@ -34,10 +35,10 @@ export function Cabecera({ n, onElegir }: { n: number; onElegir: () => void }) {
       <div className="flex items-center gap-8">
         <img src={RECURSOS.logo} alt="Yo Llevo la Tarta" width={600} height={590} className="h-10 w-auto lg:h-14" />
         <nav aria-label="Secciones" className="hidden gap-7 text-[17px] underline underline-offset-4 lg:flex">
-          <a href="#elige">Elige tus {n}</a><a href="#como">Cómo se juega</a><a href="#preguntas">Preguntas</a>
+          <a href="#elige">Elige tu kit</a><a href="#como">Cómo se juega</a><a href="#preguntas">Preguntas</a>
         </nav>
       </div>
-      <Boton onClick={onElegir} className="h-11 px-5 text-lg lg:h-[52px] lg:px-7 lg:text-xl">Elige tus {n}</Boton>
+      <Boton onClick={onElegir} className="h-11 px-5 text-lg lg:h-[52px] lg:px-7 lg:text-xl">Elige tu kit</Boton>
     </div>
   </header>;
 }
@@ -67,7 +68,7 @@ export function Hero({ d, onElegir, cargando }: { d: DatosPagina; onElegir: () =
   return <section className="bg-dic-rosa">
     <div className="lg:mx-auto lg:grid lg:max-w-[1360px] lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-10 lg:px-10 lg:py-14">
       <div className="relative lg:order-2">
-        <VideoFondo v={RECURSOS.videos.hero} prioridad className="aspect-[4/5] w-full lg:aspect-[16/10] lg:rounded-[28px]" />
+        <VideoFondo v={PORTADA_KIT} prioridad className="aspect-[4/5] w-full lg:aspect-[16/10] lg:rounded-[28px]" />
         <Pegatina unidades={d.cupo ?? UNIDADES_KITS} className="absolute right-4 top-6 h-[104px] w-[104px] lg:-right-4 lg:-top-6 lg:h-[150px] lg:w-[150px]" />
       </div>
       <div className="px-5 pb-9 pt-7 text-center lg:order-1 lg:p-0 lg:text-left">
@@ -78,7 +79,7 @@ export function Hero({ d, onElegir, cargando }: { d: DatosPagina; onElegir: () =
           : <p className="mt-5 font-cooper text-[40px] leading-[44px] lg:text-[52px] lg:leading-[56px]">{eur(d.precio)}</p>}
         <p className="mt-2 text-[14px] lg:text-[15px]">IVA y envío en frío incluidos · España peninsular</p>
         <div className="mt-5 flex flex-col items-center gap-4 lg:flex-row lg:items-center">
-          <Boton onClick={onElegir} className="h-[56px] w-full text-[22px] lg:w-auto lg:px-10">Elige tus {d.n_tartas}</Boton>
+          <Boton onClick={onElegir} className="h-[56px] w-full text-[22px] lg:w-auto lg:px-10">Elige tu kit</Boton>
           {d.fecha_cierre && <p className="text-[14px] lg:text-[15px]">Pedidos hasta el {d.fecha_cierre} a las {d.hora_cierre}</p>}
         </div>
       </div>
@@ -125,7 +126,7 @@ export function Caja({ d, onElegir }: { d: DatosPagina; onElegir: () => void }) 
       <div className="mt-5 text-center lg:mt-0 lg:text-left">
         <h2 className="hidden font-cooper text-[56px] leading-[60px] lg:block">Todo listo para jugar</h2>
         <p className="text-[17px] leading-[25px] lg:mt-5 lg:text-[20px] lg:leading-[30px]">Cada crema y cada topping llegan en su envase, con su etiqueta, junto al crumble de galleta y los vasos. Las mangas vienen vacías: las rellenas tú y empieza el juego.</p>
-        <Boton onClick={onElegir} className="mt-6 h-[56px] w-full text-[22px] lg:w-auto lg:px-10">Elige tus {d.n_tartas}</Boton>
+        <Boton onClick={onElegir} className="mt-6 h-[56px] w-full text-[22px] lg:w-auto lg:px-10">Elige tu kit</Boton>
       </div>
     </div>
   </section>;
@@ -185,7 +186,7 @@ export function Cierre({ d, onElegir }: { d: DatosPagina; onElegir: () => void }
       <h2 className="tit-naranja font-cooper text-[28px] leading-[32px] lg:text-[44px] lg:leading-[48px]">Pedidos hasta el {d.fecha_cierre} a las {d.hora_cierre}</h2>
       <p className="mt-3 text-[16px] lg:text-[18px]">Los kits salen el {d.fecha_envio}. Cuando se acaban, se acaban.</p>
     </div>
-    <Boton variante="claro" onClick={onElegir} className="mt-5 h-[52px] px-8 text-[22px] lg:mt-0 lg:shrink-0">Elige tus {d.n_tartas}</Boton>
+    <Boton variante="claro" onClick={onElegir} className="mt-5 h-[52px] px-8 text-[22px] lg:mt-0 lg:shrink-0">Elige tu kit</Boton>
   </div>;
 }
 

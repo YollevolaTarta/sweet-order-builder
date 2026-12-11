@@ -6,9 +6,9 @@
 
 import { useState, type ReactNode } from "react";
 import { Boton } from "@/components/diciembre/piezas";
-import { textoFaltan } from "@/lib/pendientes";
+import { avisoCampo, textoFaltan } from "@/lib/pendientes";
 
-export type Pendiente = { clave: string; ok: boolean };
+export type Pendiente = { clave: string; ok: boolean; nombre?: string };
 
 export const NOS_FALTA = "Nos falta este dato";
 
@@ -25,7 +25,10 @@ export function usePendientes(lista: Pendiente[]) {
     if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
   };
   const falta = (clave: string) => marcar && pendientes.includes(clave);
-  return { pendientes, falta, ir };
+  // A10.2: con un solo dato pendiente, su nombre para «Falta: {campo}».
+  const campo =
+    pendientes.length === 1 ? lista.find((p) => p.clave === pendientes[0])?.nombre : undefined;
+  return { pendientes, falta, ir, campo };
 }
 
 export { textoFaltan };
@@ -58,28 +61,37 @@ export function Campo({
   ayuda?: ReactNode;
   className?: string;
 }) {
+  // A10.2: la ayuda y el aviso van fuera de la etiqueta (el nombre del campo es solo su etiqueta) y se leen
+  // como descripción.
+  const describe = falta ? `falta-${clave}` : ayuda ? `ayuda-${clave}` : undefined;
   return (
-    <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-[15px]">{label}</span>
-      <input
-        id={`dato-${clave}`}
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        placeholder={placeholder}
-        aria-invalid={falta || undefined}
-        aria-describedby={falta ? `falta-${clave}` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${caja} ${falta ? "border-dic-error bg-white" : "border-transparent"}`}
-      />
-      {ayuda && !falta && <span className="mt-1 block text-[12px]">{ayuda}</span>}
-      {falta && (
-        <span id={`falta-${clave}`} className="mt-1 block text-[13px] text-dic-error">
-          {NOS_FALTA}
+    <div className={`block ${className}`}>
+      <label className="block">
+        <span className="mb-1.5 block text-[15px]">{label}</span>
+        <input
+          id={`dato-${clave}`}
+          type={type}
+          value={value}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          placeholder={placeholder}
+          aria-invalid={falta || undefined}
+          aria-describedby={describe}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${caja} ${falta ? "border-dic-error bg-white" : "border-transparent"}`}
+        />
+      </label>
+      {ayuda && !falta && (
+        <span id={`ayuda-${clave}`} className="mt-1 block text-[12px]">
+          {ayuda}
         </span>
       )}
-    </label>
+      {falta && (
+        <span id={`falta-${clave}`} className="mt-1 block text-[13px] text-dic-error">
+          {avisoCampo(clave, value)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -121,7 +133,7 @@ export function Casilla({
 
 /**
  * Botón de pago. Con datos pendientes: «Faltan N datos» con aspecto apagado; se puede pulsar para
- * marcar los pendientes (no paga). Sin pendientes: «Pagar ahora», desactivado mientras no se pueda pagar.
+ * marcar los pendientes (no paga). Sin pendientes: «Pagar {importe}», desactivado mientras no se pueda pagar.
  */
 export function BotonPagar({
   pendientes,
@@ -129,6 +141,8 @@ export function BotonPagar({
   puedePagar,
   sending,
   onPagar,
+  importe,
+  campo,
   className = "",
 }: {
   pendientes: number;
@@ -136,6 +150,10 @@ export function BotonPagar({
   puedePagar: boolean;
   sending: boolean;
   onPagar?: (() => void) | undefined;
+  /** A10.2: importe ya formateado para «Pagar {importe}». Sin él, «Pagar ahora». */
+  importe?: string | undefined;
+  /** A10.2: nombre del único dato pendiente, para «Falta: {campo}». */
+  campo?: string | undefined;
   className?: string;
 }) {
   if (pendientes > 0 && !sending)
@@ -146,7 +164,7 @@ export function BotonPagar({
         onClick={onMarcar}
         className={`inline-flex items-center justify-center rounded-full bg-dic-desactivado font-cooper text-dic-marron/55 ${className}`}
       >
-        {textoFaltan(pendientes)}
+        {textoFaltan(pendientes, campo)}
       </button>
     );
   return (
@@ -156,7 +174,7 @@ export function BotonPagar({
       onClick={onPagar}
       className={className}
     >
-      {sending ? "Enviando…" : "Pagar ahora"}
+      {sending ? "Enviando…" : importe ? `Pagar ${importe}` : "Pagar ahora"}
     </Boton>
   );
 }

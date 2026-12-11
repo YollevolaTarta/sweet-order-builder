@@ -28,8 +28,8 @@ export type OpcionLiquido = { id: string; label: string; liquido: Liquido; extra
 export const OPCIONES_LIQUIDO: OpcionLiquido[] = [
   { id: "leche", label: "Leche", liquido: "leche", extra_matcha: false },
   { id: "vegetal", label: "Bebida vegetal", liquido: "vegetal", extra_matcha: false },
-  { id: "matcha-leche", label: "Matcha con leche", liquido: "leche", extra_matcha: true },
-  { id: "matcha-vegetal", label: "Matcha con bebida vegetal", liquido: "vegetal", extra_matcha: true },
+  { id: "matcha-leche", label: "Leche con matcha", liquido: "leche", extra_matcha: true },
+  { id: "matcha-vegetal", label: "Bebida vegetal con matcha", liquido: "vegetal", extra_matcha: true },
 ];
 export const opcionLiquido = (id: string | null) => OPCIONES_LIQUIDO.find((o) => o.id === id) ?? null;
 export const liquidoLabel = (item: Pick<CartItem, "formato" | "liquido" | "extra_matcha">) => {

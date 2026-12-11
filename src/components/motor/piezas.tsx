@@ -44,21 +44,26 @@ export function Foto({
   );
 }
 
-/** Animación del ingrediente: póster mientras carga, fuera de pantalla o con «reducir movimiento». */
+/**
+ * Animación del ingrediente (M1, aprobada): se reproduce una vez al aparecer en pantalla y se queda en el
+ * dibujo terminado; vuelve a reproducirse al elegirla. Con «reducir movimiento», solo el póster.
+ */
 export function AnimacionIngrediente({
   id,
   color,
+  elegido = false,
   className = "",
 }: {
   id: number;
   color: string;
+  elegido?: boolean;
   className?: string;
 }) {
   const caja = useRef<HTMLSpanElement>(null);
   const cerca = useVisible(caja);
   return (
     <span ref={caja} className={`block ${className}`} style={{ backgroundColor: color }}>
-      {cerca && <Animacion id={id} color={color} className="h-full w-full" />}
+      {cerca && <Animacion id={id} color={color} elegido={elegido} className="h-full w-full" />}
     </span>
   );
 }
@@ -66,30 +71,41 @@ export function AnimacionIngrediente({
 function Animacion({
   id,
   color,
+  elegido,
   className = "",
 }: {
   id: number;
   color: string;
+  elegido: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [fallo, setFallo] = useState(false);
   const [quieto] = useState(() => sinMovimiento());
+  // Una vez al entrar en pantalla; al acabar se queda en el último fotograma (el trazo terminado).
   useEffect(() => {
     const v = ref.current;
     if (!v || quieto || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([e]) => {
         if (e?.isIntersecting) {
-          if (v.preload !== "auto") v.preload = "auto";
+          io.disconnect();
+          v.preload = "auto";
           void v.play().catch(() => undefined);
-        } else v.pause();
+        }
       },
-      { rootMargin: "120px" },
+      { rootMargin: "0px" },
     );
     io.observe(v);
     return () => io.disconnect();
   }, [quieto]);
+  // Al elegirla, otra vez desde el principio.
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || quieto || !elegido) return;
+    v.currentTime = 0;
+    void v.play().catch(() => undefined);
+  }, [elegido, quieto]);
   if (fallo)
     return (
       <span
@@ -108,7 +124,6 @@ function Animacion({
       src={medios.animacion(id)}
       poster={medios.poster(id)}
       muted
-      loop
       playsInline
       preload="none"
       aria-hidden="true"
@@ -178,6 +193,7 @@ function TarjetaIngrediente({
         <AnimacionIngrediente
           id={Number(i.id)}
           color={i.color}
+          elegido={sel}
           className="absolute inset-0 h-full w-full"
         />
         {sel && <Marca />}
@@ -212,6 +228,7 @@ export function Cremas({
             i={c}
             dic={dic}
             sel={cremaId === c.id}
+            aria-pressed={cremaId === c.id}
             onClick={() => onSelect(c.id)}
           />
         ))}
@@ -248,7 +265,8 @@ export function Toppings({
               .filter((t) => t.category === c.id)
               .map((t) => {
                 const sel = toppingIds.includes(t.id);
-                const disabled = !sel && toppingIds.length >= max;
+                // Con uno solo (kit), elegir otro lo cambia: no se bloquean los demás.
+                const disabled = max > 1 && !sel && toppingIds.length >= max;
                 return (
                   <TarjetaIngrediente
                     key={t.id}
@@ -257,7 +275,7 @@ export function Toppings({
                     sel={sel}
                     aria-pressed={sel}
                     disabled={disabled}
-                    precio={conPrecio ? euro(t.price) : null}
+                    precio={conPrecio ? `+ ${euro(t.price)}` : null}
                     onClick={() => onToggle(t.id)}
                   />
                 );
@@ -273,6 +291,8 @@ export function Toppings({
 export type ProductoVista = {
   id: number;
   nombre: string;
+  /** Texto alternativo de la foto (Comunicación, §11). */
+  alt: string;
   descripcion: string | null;
   foto: string;
   precio: string;
@@ -310,7 +330,7 @@ export function Productos({
               className={tarjeta(s)}
             >
               <span className="relative block aspect-square w-full overflow-hidden rounded-[16px] bg-dic-rosa-claro">
-                <Foto src={x.foto} alt="" className="h-full w-full object-cover" />
+                <Foto src={x.foto} alt={x.alt} className="h-full w-full object-cover" />
                 {s && <Marca />}
               </span>
               <span className="mt-2 block font-cooper text-[18px] leading-[1.1]">{x.nombre}</span>

@@ -37,10 +37,11 @@ import {
   prepararPago,
 } from "@/lib/checkout-local";
 import { STORE_ID, euro } from "@/lib/menu";
+import { RECURSOS } from "@/lib/diciembre-contenido";
 import { supabaseYLLT } from "@/lib/supabase-yllt";
 import { SiteFooter } from "@/components/site-footer";
 import { CookieConsent } from "@/components/cookie-consent";
-import { Motor } from "@/components/motor/Motor";
+import { MiniaturaArticulo, Motor } from "@/components/motor/Motor";
 import { BotonPagar, Campo, Casilla, usePendientes } from "@/components/motor/formulario";
 import { Boton } from "@/components/diciembre/piezas";
 import { useCatalogo, vaciarCestaGuardada } from "@/lib/motor/hooks";
@@ -76,6 +77,9 @@ const diaLabel = (iso: string) =>
 
 const horaLabel = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+/** A10.2 · Franja elegida, «de 10:15 a 10:30» (las franjas son de 15 minutos). */
+const franjaLabel = (iso: string) =>
+  `de ${horaLabel(iso)} a ${horaLabel(new Date(new Date(iso).getTime() + 15 * 60_000).toISOString())}`;
 
 // "Condiciones de compra" → /condiciones y "alérgenos" → /alergenos dentro del texto de la BD.
 function textoConEnlaces(texto: string) {
@@ -100,7 +104,13 @@ function Marco({ children }: { children: React.ReactNode }) {
     <div className="dic flex min-h-dvh flex-col bg-dic-rosa">
       <header className="flex items-center justify-between px-5 pt-4">
         <Link to="/recoger" className="inline-flex items-center py-1">
-          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-9 w-auto" />
+          <img
+            src={RECURSOS.logo}
+            alt="Yo Llevo la Tarta"
+            width={600}
+            height={590}
+            className="h-12 w-auto"
+          />
         </Link>
       </header>
       {children}
@@ -311,12 +321,12 @@ function PaginaRecoger() {
 
   // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente (franja incluida).
   const datos = usePendientes([
-    { clave: "franja", ok: !!franja },
-    { clave: "nombre", ok: nombre.trim().length > 1 },
-    { clave: "apellidos", ok: apellidos.trim().length > 1 },
-    { clave: "email", ok: emailOk },
-    { clave: "telefono", ok: telOk },
-    { clave: "condiciones", ok: aceptaCondiciones },
+    { clave: "franja", ok: !!franja, nombre: "Hora" },
+    { clave: "nombre", ok: nombre.trim().length > 1, nombre: "Nombre" },
+    { clave: "apellidos", ok: apellidos.trim().length > 1, nombre: "Apellidos" },
+    { clave: "email", ok: emailOk, nombre: "Email" },
+    { clave: "telefono", ok: telOk, nombre: "Teléfono" },
+    { clave: "condiciones", ok: aceptaCondiciones, nombre: "Condiciones" },
   ]);
 
   const recargarFranjas = () => {
@@ -467,6 +477,7 @@ function PaginaRecoger() {
             key={motorKey}
             via="recogida"
             tienda={STORE_ID}
+            nombreTienda={STORE_NAME}
             nivelTitulo="h1"
             textoContinuar="Continuar"
             onContinuar={(e) => irACheckout(e.cesta)}
@@ -491,7 +502,7 @@ function PaginaRecoger() {
             MODO PRUEBAS — no se cobra
           </p>
         )}
-        <h1 className="mb-4 font-cooper text-[36px] leading-tight">Recogida en tienda</h1>
+        <h1 className="tit-rosa mb-4 font-cooper text-[36px] leading-tight">Tu pedido</h1>
 
         <section className="mb-6 space-y-3 rounded-[24px] bg-white p-4" aria-label="Tu cesta">
           <ul className="space-y-3">
@@ -500,7 +511,16 @@ function PaginaRecoger() {
                 key={l.uid}
                 className="flex items-start justify-between gap-3 border-b border-dic-marron/10 pb-3 last:border-0"
               >
-                <span>
+                {cat && cesta.find((i) => i.uid === l.uid) && (
+                  <span className="block size-16 shrink-0 overflow-hidden rounded-[12px] bg-dic-rosa-claro">
+                    <MiniaturaArticulo
+                      it={cesta.find((i) => i.uid === l.uid)!}
+                      cat={cat}
+                      className="h-full w-full"
+                    />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
                   <span className="block font-cooper text-[20px] leading-tight">{l.titulo}</span>
                   {l.detalle.length > 0 && (
                     <span className="block text-[13px]">{l.detalle.join(" · ")}</span>
@@ -520,8 +540,8 @@ function PaginaRecoger() {
         <section
           className={`mb-6 rounded-[24px] border-2 bg-white p-4 ${datos.falta("franja") ? "border-dic-error" : "border-transparent"}`}
         >
-          <h2 className="font-cooper text-[26px] leading-tight">{STORE_NAME}</h2>
-          <p className="mb-3 text-[15px]">Elige tu franja de recogida</p>
+          <h2 className="font-cooper text-[26px] leading-tight">¿Cuándo vienes a por él?</h2>
+          <p className="mb-3 text-[15px]">Elige día y hora. Lo tendremos listo en tu franja.</p>
           {franjas === null && !franjasError && (
             <p className="anim-esqueleto font-bold">Cargando franjas…</p>
           )}
@@ -577,12 +597,20 @@ function PaginaRecoger() {
               </div>
             </>
           )}
+          {franja && (
+            <p
+              className="mt-3 rounded-[14px] bg-dic-rosa-claro px-3 py-2 text-[15px]"
+              data-franja-elegida
+            >
+              {diaLabel(franja)}, {franjaLabel(franja)} · {STORE_NAME}
+            </p>
+          )}
           {datos.falta("franja") && (
             <p className="mt-2 text-[13px] text-dic-error">Nos falta este dato</p>
           )}
         </section>
 
-        <h2 className="mb-3 font-cooper text-[28px]">Tus datos</h2>
+        <h2 className="mb-3 font-cooper text-[28px]">¿A nombre de quién?</h2>
         <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4">
           <legend className="sr-only">Tus datos</legend>
           <div className="grid grid-cols-2 gap-3">
@@ -611,6 +639,7 @@ function PaginaRecoger() {
             value={email}
             onChange={setEmail}
             falta={datos.falta("email")}
+            ayuda="Aquí te llega la confirmación con tu número de pedido."
           />
           <Campo
             clave="telefono"
@@ -715,6 +744,8 @@ function PaginaRecoger() {
           </Boton>
           <BotonPagar
             pendientes={datos.pendientes.length}
+            campo={datos.campo}
+            importe={presupuesto ? euro(presupuesto.total) : undefined}
             onMarcar={datos.ir}
             puedePagar={puedePagar}
             sending={sending}

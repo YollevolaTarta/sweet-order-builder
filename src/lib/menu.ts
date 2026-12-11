@@ -34,4 +34,5 @@ export const FORMATS: Format[] = [
   },
 ];
 
-export const euro = (n: number) => `${n.toFixed(2).replace(".", ",")}€`;
+// A10.2 (C8): espacio fino sin salto antes del € (Comunicación). Solo cómo se muestra.
+export const euro = (n: number) => `${n.toFixed(2).replace(".", ",")}\u202F€`;

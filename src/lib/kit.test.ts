@@ -167,13 +167,9 @@ describe("Información alimentaria del kit", () => {
 describe("Contenido de /kit", () => {
   test("lo que solo valía para diciembre queda pendiente y bloquea la publicación", () => {
     const p = pendientesKit();
-    for (const x of [
-      "Título de «Elige»",
-      "Condiciones del kit",
-      "Entrega prevista",
-      "Pregunta 2",
-      "Pregunta 5",
-    ])
-      expect(p).toContain(x);
+    for (const x of ["Condiciones del kit", "Pregunta 2", "Pregunta 5"]) expect(p).toContain(x);
+    // A10.2: el título y el subtítulo de «Elige» ya son los de Comunicación; «Entrega prevista» ya no se muestra.
+    for (const x of ["Título de «Elige»", "Subtítulo de «Elige»", "Entrega prevista"])
+      expect(p).not.toContain(x);
   });
 });

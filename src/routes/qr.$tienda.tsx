@@ -34,7 +34,7 @@ import { euro } from "@/lib/menu";
 import { supabaseYLLT } from "@/lib/supabase-yllt";
 import { SiteFooter } from "@/components/site-footer";
 import { CookieConsent } from "@/components/cookie-consent";
-import { Motor } from "@/components/motor/Motor";
+import { MiniaturaArticulo, Motor } from "@/components/motor/Motor";
 import { BotonPagar, Campo, Casilla, usePendientes } from "@/components/motor/formulario";
 import { Boton } from "@/components/diciembre/piezas";
 import { useCatalogo, vaciarCestaGuardada } from "@/lib/motor/hooks";
@@ -43,7 +43,7 @@ import { itemValido, type ItemMotor } from "@/lib/motor/estado";
 import { itemServidor, resumenItem } from "@/lib/motor/pedido";
 import { reglasDe } from "@/lib/motor/reglas";
 import { AVISO_LISTO, QR_NO_DISPONIBLE } from "@/lib/qr-contenido";
-import type { Texto } from "@/lib/diciembre-contenido";
+import { RECURSOS, type Texto } from "@/lib/diciembre-contenido";
 
 export const Route = createFileRoute("/qr/$tienda")({
   head: () => ({
@@ -70,21 +70,9 @@ function textoConEnlaces(texto: string) {
   );
 }
 
-/** Contenido sin validar: se ve con su marca y no se puede publicar (B8). */
+/** Contenido sin validar: no lleva etiqueta visible (A10.2, T5); sigue en la lista de bloqueos de publicación (B8). */
 function Pend({ t }: { t: Texto }) {
-  return (
-    <>
-      {t.texto}
-      {!t.validado && (
-        <sup
-          title="Pendiente de validar: no se puede publicar"
-          className="ml-1 rounded bg-yllt-naranja/15 px-1 text-[9px] font-normal uppercase tracking-wide text-yllt-naranja"
-        >
-          pendiente
-        </sup>
-      )}
-    </>
-  );
+  return <>{t.texto}</>;
 }
 
 function Marco({ tienda, children }: { tienda: string; children: React.ReactNode }) {
@@ -92,7 +80,13 @@ function Marco({ tienda, children }: { tienda: string; children: React.ReactNode
     <div className="dic flex min-h-dvh flex-col bg-dic-rosa">
       <header className="flex items-center justify-between px-5 pt-4">
         <Link to="/qr/$tienda" params={{ tienda }} className="inline-flex items-center py-1">
-          <img src="/brand/yllt-isotipo.png" alt="Yo Llevo la Tarta" className="h-9 w-auto" />
+          <img
+            src={RECURSOS.logo}
+            alt="Yo Llevo la Tarta"
+            width={600}
+            height={590}
+            className="h-12 w-auto"
+          />
         </Link>
         <span className="rounded-full bg-dic-rosa-claro px-4 py-1.5 text-[14px]">
           📍 {tienda.replace(/_/g, " ")}
@@ -276,9 +270,9 @@ function PaginaQr() {
 
   // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente.
   const datos = usePendientes([
-    { clave: "nombre", ok: nombre.trim().length > 1 },
-    { clave: "email", ok: emailOk },
-    { clave: "condiciones", ok: aceptaCondiciones },
+    { clave: "nombre", ok: nombre.trim().length > 1, nombre: "Nombre" },
+    { clave: "email", ok: emailOk, nombre: "Email" },
+    { clave: "condiciones", ok: aceptaCondiciones, nombre: "Condiciones" },
   ]);
 
   const confirmar = async () => {
@@ -477,7 +471,7 @@ function PaginaQr() {
             MODO PRUEBAS — no se cobra
           </p>
         )}
-        <h1 className="mb-4 font-cooper text-[36px] leading-tight">Tu pedido</h1>
+        <h1 className="tit-rosa mb-4 font-cooper text-[36px] leading-tight">Tu pedido</h1>
 
         <section className="mb-6 space-y-3 rounded-[24px] bg-white p-4" aria-label="Tu cesta">
           <ul className="space-y-3">
@@ -486,7 +480,16 @@ function PaginaQr() {
                 key={l.uid}
                 className="flex items-start justify-between gap-3 border-b border-dic-marron/10 pb-3 last:border-0"
               >
-                <span>
+                {cat && cesta.find((i) => i.uid === l.uid) && (
+                  <span className="block size-16 shrink-0 overflow-hidden rounded-[12px] bg-dic-rosa-claro">
+                    <MiniaturaArticulo
+                      it={cesta.find((i) => i.uid === l.uid)!}
+                      cat={cat}
+                      className="h-full w-full"
+                    />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
                   <span className="block font-cooper text-[20px] leading-tight">{l.titulo}</span>
                   {l.detalle.length > 0 && (
                     <span className="block text-[13px]">{l.detalle.join(" · ")}</span>
@@ -503,7 +506,7 @@ function PaginaQr() {
           </button>
         </section>
 
-        <h2 className="mb-3 font-cooper text-[28px]">Tus datos</h2>
+        <h2 className="mb-3 font-cooper text-[28px]">¿A nombre de quién?</h2>
         <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4">
           <legend className="sr-only">Tus datos</legend>
           <Campo
@@ -513,6 +516,7 @@ function PaginaQr() {
             value={nombre}
             onChange={setNombre}
             falta={datos.falta("nombre")}
+            ayuda="Para que sepamos de quién es."
           />
           <Campo
             clave="email"
@@ -522,6 +526,7 @@ function PaginaQr() {
             value={email}
             onChange={setEmail}
             falta={datos.falta("email")}
+            ayuda="Te enviamos la confirmación."
           />
           <p className="text-[12px]">
             YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y
@@ -606,6 +611,8 @@ function PaginaQr() {
           </Boton>
           <BotonPagar
             pendientes={datos.pendientes.length}
+            campo={datos.campo}
+            importe={presupuesto ? euro(presupuesto.total) : undefined}
             onMarcar={datos.ir}
             puedePagar={puedePagar}
             sending={sending}

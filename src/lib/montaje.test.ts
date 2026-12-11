@@ -83,5 +83,7 @@ describe("botón de pago con datos pendientes", () => {
   test("texto en singular y plural", () => {
     expect(textoFaltan(1)).toBe("Falta 1 dato");
     expect(textoFaltan(2)).toBe("Faltan 2 datos");
+    expect(textoFaltan(1, "Email")).toBe("Falta: Email");
+    expect(textoFaltan(3, "Email")).toBe("Faltan 3 datos");
   });
 });

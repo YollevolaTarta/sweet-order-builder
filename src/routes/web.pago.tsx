@@ -316,9 +316,11 @@ function Pago() {
   if (estado?.pago === "pagado") {
     return (
       <Pantalla>
+        {/* A10.2 · textos de Comunicación (pago.ok.*). Sin fechas: este estado no las trae. */}
+        <h1 className="tit-rosa font-cooper text-[36px] leading-tight">¡Pedido confirmado!</h1>
         {estado.numero ? (
           <>
-            <p className="text-lg font-bold text-muted-foreground">Tu pedido es el</p>
+            <p className="text-lg font-bold text-muted-foreground">Tu número de pedido es</p>
             <div className="flex items-center gap-4">
               <img
                 src="/brand/yllt-sello.png"
@@ -331,9 +333,8 @@ function Pago() {
               </p>
             </div>
           </>
-        ) : (
-          <p className="text-2xl font-black">Pago confirmado</p>
-        )}
+        ) : null}
+        {email && <p className="max-w-sm">Te hemos enviado todos los detalles a {email}.</p>}
         {/* A6: en el QR el cliente espera en la tienda (texto de la tablet). */}
         {origen === "qr" && <p className="max-w-xs text-lg font-bold">{AVISO_LISTO.texto}</p>}
         <p className="text-xl font-bold">Total (IVA incluido): {euro(estado.total)}</p>
@@ -398,6 +399,11 @@ function Pago() {
     return (
       <Pantalla>
         <p className="text-2xl font-black">El pago no se ha completado</p>
+        {puede && (
+          <p className="max-w-sm">
+            El banco no ha aceptado el pago. Tu pedido sigue guardado: puedes intentarlo otra vez.
+          </p>
+        )}
         {errorReintento && (
           <p role="alert" className="max-w-sm font-bold text-destructive">
             {errorReintento}
@@ -410,7 +416,7 @@ function Pago() {
             onClick={reintentar}
             className="mt-2 h-auto rounded-full bg-yllt-naranja px-8 py-4 text-lg font-extrabold text-yllt-naranja-foreground hover:bg-yllt-naranja/90"
           >
-            {reintentando ? "Abriendo el pago…" : "Volver a intentar el pago"}
+            {reintentando ? "Abriendo el pago…" : "Reintentar el pago"}
           </Button>
         )}
         {/* T-024: si este pedido ya no se puede pagar, se vuelve a la cesta guardada para hacer otro. */}
@@ -439,6 +445,9 @@ function Pago() {
       <p role="status" className="text-2xl font-black">
         Estamos confirmando tu pago…
       </p>
+      {!tiempoAgotado && (
+        <p className="max-w-sm">No cierres esta página. Solo tarda unos segundos.</p>
+      )}
       {tiempoAgotado && (
         <p className="max-w-sm text-lg font-bold">Te llegará un email en cuanto se confirme.</p>
       )}

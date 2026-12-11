@@ -235,11 +235,23 @@
 .dic[data-motor="kiosko"] { font-size: 18px; }
 .dic[data-motor="kiosko"] .h-\[58px\] { height: 112px; font-size: 34px; }
 .dic[data-motor="kiosko"] .h-11 { height: 64px; font-size: 22px; }
-/* Kiosko: lo elegido se queda arriba a la vista y las opciones, debajo (pantalla de pie, inclinada). */
+/* Kiosko (A10.2, C12): arriba, ~25 % de la pantalla para la tarta (decorativa, siempre a la vista); abajo, ~75 %
+   para tocar: ingredientes grandes y legibles a un metro. Pantalla de pie, inclinada. */
 @media (orientation: portrait) and (min-height: 1400px) {
-  .dic[data-motor="kiosko"] .a10-vista { position: sticky; top: 0; z-index: 5; }
-  .dic[data-motor="kiosko"] .a10-vista svg { max-width: 420px; }
+  .dic[data-motor="kiosko"] .a10-vista {
+    position: sticky; top: 0; z-index: 5; height: 25vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 12px 24px -16px rgba(74, 28, 18, 0.35);
+  }
+  .dic[data-motor="kiosko"] .a10-vista svg { height: calc(25vh - 72px); width: auto; max-width: none; margin: 0; }
+  .dic[data-motor="kiosko"] h1 { font-size: 64px; }
+  .dic[data-motor="kiosko"] h2, .dic[data-motor="kiosko"] h3 { font-size: 36px; }
+  .dic[data-motor="kiosko"] .grid:has(> button) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .dic[data-motor="kiosko"] .grid:has(> button) > button { padding: 14px; border-radius: 28px; }
+  .dic[data-motor="kiosko"] :is(.text-\[17px\], .text-\[18px\], .text-\[19px\], .text-\[22px\]).font-cooper { font-size: 30px; }
+  .dic[data-motor="kiosko"] :is(.text-\[12px\], .text-\[13px\], .text-\[14px\], .text-\[15px\]) { font-size: 20px; }
 }
+/* Kiosko · «¿Sigues ahí?»: va en un portal (fuera del motor) para verse también en el cobro. */
 /* Con la barra fija abajo, lo que recibe el foco (o se desplaza a la vista) no queda tapado por ella. */
 .dic[data-motor] :is(button, input) { scroll-margin-bottom: 150px; scroll-margin-top: 24px; }
 

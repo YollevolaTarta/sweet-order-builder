@@ -18,14 +18,15 @@ import { track } from "@/lib/meta-pixel";
 import { cargarCiclo, estadoKit, type Ciclo } from "@/lib/ciclo";
 import { CookieConsent } from "@/components/cookie-consent";
 import { Motor } from "@/components/motor/Motor";
-import { BotonPagar, Casilla, NOS_FALTA, usePendientes } from "@/components/motor/formulario";
+import { BotonPagar, Casilla, usePendientes } from "@/components/motor/formulario";
+import { avisoCampo } from "@/lib/pendientes";
 import { useCatalogo } from "@/lib/motor/hooks";
 import { leerCesta } from "@/lib/motor/persistencia";
 import { kitServidor, resumenKit } from "@/lib/motor/pedido";
 import { precioBase, reglasDe, validarKit } from "@/lib/motor/reglas";
 import type { KitCesta } from "@/lib/motor/estado";
 import { tartasDeKits, tartasDeRecetas } from "@/lib/kit-alergenos";
-import { CONDICIONES_KIT, ENTREGA_PREVISTA, META_KIT, PREGUNTAS_KIT, SUBTITULO_ELIGE, TITULO_ELIGE } from "@/lib/kit-contenido";
+import { CONDICIONES_KIT, META_KIT, PREGUNTAS_KIT, SUBTITULO_ELIGE, TITULO_ELIGE } from "@/lib/kit-contenido";
 import { RECURSOS } from "@/lib/diciembre-contenido";
 import { Boton, Pend, eur, fechaCorta, horaCorta, irA } from "@/components/diciembre/piezas";
 import { TituloCompra } from "@/components/diciembre/compra";
@@ -53,14 +54,15 @@ export const Route = createFileRoute("/kit")({
   component: PaginaKit,
 });
 
+// A10.2: ayudas de los campos con los textos de Comunicación (textos-configurador §1.6).
 const CAMPOS = [
-  { key: "nombre", label: "Nombre", type: "text", autoComplete: "given-name", ejemplo: "Ane" },
-  { key: "apellidos", label: "Apellidos", type: "text", autoComplete: "family-name", ejemplo: "Etxeberria" },
-  { key: "email", label: "Email", type: "email", autoComplete: "email", ejemplo: "ane@correo.com" },
-  { key: "telefono", label: "Teléfono", type: "tel", autoComplete: "tel", ejemplo: "600 000 000" },
-  { key: "direccion", label: "Dirección", type: "text", autoComplete: "street-address", ejemplo: "Calle, número, piso" },
-  { key: "codigo_postal", label: "Código postal", type: "text", autoComplete: "postal-code", ejemplo: "48001" },
-  { key: "ciudad", label: "Ciudad", type: "text", autoComplete: "address-level2", ejemplo: "Bilbao" },
+  { key: "nombre", label: "Nombre", type: "text", autoComplete: "given-name", ejemplo: "Ane", ayuda: null },
+  { key: "apellidos", label: "Apellidos", type: "text", autoComplete: "family-name", ejemplo: "Etxeberria", ayuda: null },
+  { key: "email", label: "Email", type: "email", autoComplete: "email", ejemplo: "ane@correo.com", ayuda: "Aquí te llega la confirmación del pedido." },
+  { key: "telefono", label: "Teléfono", type: "tel", autoComplete: "tel", ejemplo: "600 000 000", ayuda: "Por si el reparto necesita localizarte." },
+  { key: "direccion", label: "Dirección", type: "text", autoComplete: "street-address", ejemplo: "Calle, número, piso", ayuda: null },
+  { key: "codigo_postal", label: "Código postal", type: "text", autoComplete: "postal-code", ejemplo: "48001", ayuda: "Enviamos a toda la España peninsular." },
+  { key: "ciudad", label: "Ciudad", type: "text", autoComplete: "address-level2", ejemplo: "Bilbao", ayuda: null },
 ] as const;
 const CLIENTE_VACIO = { nombre: "", apellidos: "", email: "", telefono: "", direccion: "", codigo_postal: "", ciudad: "" };
 
@@ -207,14 +209,14 @@ function PaginaKit() {
 
   // A10: datos pendientes = las mismas comprobaciones de puedePagar que dependen del cliente.
   const faltan = usePendientes([
-    { clave: "nombre", ok: cliente.nombre.trim().length > 1 },
-    { clave: "apellidos", ok: cliente.apellidos.trim().length > 1 },
-    { clave: "email", ok: emailOk },
-    { clave: "telefono", ok: telOk },
-    { clave: "direccion", ok: cliente.direccion.trim().length > 3 },
-    { clave: "codigo_postal", ok: cpCompleto },
-    { clave: "ciudad", ok: cliente.ciudad.trim().length > 1 },
-    { clave: "condiciones", ok: aceptaCondiciones },
+    { clave: "nombre", ok: cliente.nombre.trim().length > 1, nombre: "Nombre" },
+    { clave: "apellidos", ok: cliente.apellidos.trim().length > 1, nombre: "Apellidos" },
+    { clave: "email", ok: emailOk, nombre: "Email" },
+    { clave: "telefono", ok: telOk, nombre: "Teléfono" },
+    { clave: "direccion", ok: cliente.direccion.trim().length > 3, nombre: "Dirección" },
+    { clave: "codigo_postal", ok: cpCompleto, nombre: "Código postal" },
+    { clave: "ciudad", ok: cliente.ciudad.trim().length > 1, nombre: "Ciudad" },
+    { clave: "condiciones", ok: aceptaCondiciones, nombre: "Condiciones" },
   ]);
 
   async function confirmar() {
@@ -303,9 +305,8 @@ function PaginaKit() {
           <div className="mt-5 flex items-baseline justify-between border-t border-dic-marron/12 pt-4">
             <p className="font-cooper text-2xl">Total</p><p className="font-cooper text-[34px]">{eur(done.total)}</p>
           </div>
-          {done.fecha_envio && <p className="mt-2 text-left text-sm">Tu pedido saldrá el {fechaEnvioLabel(done.fecha_envio)} con SEUR.</p>}
+          {done.fecha_envio && <p className="mt-2 text-left text-sm">Sale el {fechaEnvioLabel(done.fecha_envio)}, en frío.</p>}
           <div className="mt-5 space-y-2 rounded-[16px] bg-dic-rosa-claro px-4 py-3 text-left text-sm">
-            <p><Pend t={ENTREGA_PREVISTA} /></p>
             {done.puede_cancelar && done.plazo_cancelacion ? <p>Puedes cancelarlo gratis hasta el {plazoLabel(done.plazo_cancelacion)}.</p> : <p>Este pedido ya no se puede cancelar.</p>}
           </div>
         </section>
@@ -330,23 +331,25 @@ function PaginaKit() {
               </li>)}
             </ul>
             <button type="button" onClick={volverALaPagina} disabled={sending} className="h-[52px] w-full rounded-full border-2 border-dashed border-dic-marron font-cooper text-[20px]">Cambiar mis kits</button>
-            <TituloCompra>Tus datos y dirección de envío</TituloCompra>
+            <TituloCompra>¿A dónde te lo enviamos?</TituloCompra>
             <fieldset disabled={sending} className="grid gap-4 rounded-[24px] bg-white p-4 sm:grid-cols-2 lg:rounded-[28px] lg:p-6">
               <legend className="sr-only">Tus datos y dirección de envío</legend>
-              {CAMPOS.map((f) => <label key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}>
+              {CAMPOS.map((f) => <div key={f.key} className={f.key === "direccion" ? "block sm:col-span-2" : "block"}><label className="block">
                 <span className="mb-1.5 block text-[15px]">{f.label}</span>
                 <input id={`dato-${f.key}`} type={f.type} autoComplete={f.autoComplete} value={cliente[f.key]} required placeholder={f.ejemplo} inputMode={f.key === "codigo_postal" ? "numeric" : undefined}
-                  aria-invalid={faltan.falta(f.key) || undefined}
+                  aria-invalid={faltan.falta(f.key) || undefined} aria-describedby={faltan.falta(f.key) ? `falta-${f.key}` : f.ayuda ? `ayuda-${f.key}` : undefined}
                   onChange={(e) => setCliente((c) => ({ ...c, [f.key]: e.target.value }))}
                   className={`h-12 w-full rounded-[12px] border-2 bg-dic-rosa-claro px-4 text-base outline-none placeholder:text-dic-marron/40 focus:border-dic-marron focus:bg-white lg:h-[52px] lg:rounded-[14px] ${faltan.falta(f.key) ? "border-dic-error bg-white" : "border-transparent"}`} />
-                {faltan.falta(f.key) && <span className="mt-1 block text-[13px] text-dic-error">{NOS_FALTA}</span>}
-              </label>)}
+              </label>
+                {f.ayuda && !faltan.falta(f.key) && <span id={`ayuda-${f.key}`} className="mt-1 block text-[12px]">{f.ayuda}</span>}
+                {faltan.falta(f.key) && <span id={`falta-${f.key}`} className="mt-1 block text-[13px] text-dic-error">{avisoCampo(f.key, cliente[f.key])}</span>}
+              </div>)}
               <p className="text-xs sm:col-span-2">YO LLEVO LA TARTA, S.L.U. trata tus datos para gestionar tu pedido. Más información y tus derechos en la <a href="/privacidad" className="underline">Política de privacidad</a>.</p>
             </fieldset>
           </div>
           <div className="mt-8 space-y-3 lg:sticky lg:top-28 lg:mt-0">
             <div aria-live="polite" className="rounded-[24px] bg-white p-5 shadow-[0_10px_30px_rgba(74,28,18,0.12)] lg:rounded-[28px]">
-              <h2 className="font-cooper text-[30px]">Resumen</h2>
+              <h2 className="font-cooper text-[30px]">Tu pedido</h2>
               {!cpCompleto ? <p role="status" className="py-2 text-[15px] font-bold">Escribe tu código postal para ver el total</p> : <>
                 <div className="mt-3 flex justify-between gap-4 text-[15px]"><span>Kits × {kits.length}</span><span>{presupuesto && quoteActual ? eur(presupuesto.subtotal) : "—"}</span></div>
                 <div className="mt-2 flex justify-between gap-4 text-[15px]"><span>Envío en frío</span><span>{presupuesto && quoteActual ? (presupuesto.envio === 0 ? "Incluido" : eur(presupuesto.envio)) : "—"}</span></div>
@@ -355,7 +358,7 @@ function PaginaKit() {
                   <span className="shrink-0 font-cooper text-[34px] lg:text-[40px]" data-total>{presupuesto && quoteActual ? eur(presupuesto.total) : "—"}</span>
                 </div>
                 {quoteLoading && <p className="mt-2 text-sm opacity-70">Calculando…</p>}
-                {presupuesto && quoteActual && presupuesto.fecha_envio && <p className="mt-2 text-sm">Tu pedido saldrá el {fechaEnvioLabel(presupuesto.fecha_envio)} con SEUR.</p>}
+                {presupuesto && quoteActual && presupuesto.fecha_envio && <p className="mt-2 text-sm">Sale el {fechaEnvioLabel(presupuesto.fecha_envio)}, en frío.</p>}
                 {kits.length > 1 && <p className="mt-1 text-sm">Sale en {kits.length} expediciones, que pueden llegar por separado</p>}
               </>}
             </div>
@@ -366,8 +369,8 @@ function PaginaKit() {
             <Casilla clave="condiciones" checked={aceptaCondiciones} disabled={sending} onChange={setAceptaCondiciones} falta={faltan.falta("condiciones")}>{config.texto_casilla_condiciones}</Casilla>
             <label className="flex items-start gap-3 rounded-[16px] bg-white px-4 py-3.5 text-[14px]"><input type="checkbox" checked={aceptaComercial} disabled={sending} onChange={(e) => setAceptaComercial(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-dic-naranja" /><span>{config.texto_casilla_comercial}</span></label>
             {presupuesto && quoteActual && <p className="px-1 text-sm">{presupuesto.puede_cancelar && presupuesto.plazo_cancelacion ? `Puedes cancelarlo gratis hasta el ${plazoLabel(presupuesto.plazo_cancelacion)}.` : "Una vez pagado, este pedido ya no se puede cancelar."}</p>}
-            <BotonPagar pendientes={faltan.pendientes.length} onMarcar={faltan.ir} puedePagar={puedePagar} sending={sending} className="h-[58px] w-full text-[24px]" />
-            <p className="text-center text-xs">El pago se hace en la página segura del banco.</p>
+            <BotonPagar pendientes={faltan.pendientes.length} campo={faltan.campo} importe={presupuesto && quoteActual ? eur(presupuesto.total) : undefined} onMarcar={faltan.ir} puedePagar={puedePagar} sending={sending} className="h-[58px] w-full text-[24px]" />
+            <p className="text-center text-xs">🔒 Pago seguro con tarjeta o Bizum</p>
             {error && <p role="alert" className="flex items-start gap-2 rounded-[16px] border-2 border-dic-error bg-white px-4 py-3 text-[14px] text-dic-error"><span aria-hidden="true" className="font-bold">!</span><span>{error}</span></p>}
           </div>
         </form>
@@ -395,8 +398,8 @@ function PaginaKit() {
           ) : estado === null ? (
             <div className="anim-esqueleto h-64 rounded-[24px] bg-dic-rosa-claro/70" />
           ) : estado === "abierto" ? (
-            <div className="rounded-[24px] bg-white p-4 lg:p-6">
-              <Motor via="kit" tienda={STORE_ID} nivelTitulo="h2" textoContinuar="Lo quiero" onContinuar={(e) => irACompra(e.kits)} />
+            <div className="lg:px-2">
+              <Motor via="kit" tienda={STORE_ID} nivelTitulo="h2" textoContinuar="Continuar" onContinuar={(e) => irACompra(e.kits)} />
             </div>
           ) : (
             <div role="status" className="rounded-[24px] bg-white p-6 text-center">
