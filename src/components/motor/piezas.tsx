@@ -2,7 +2,7 @@
 // animación, recetas y packs con su foto y su descripción, líquidos del shake y pregunta de la foto.
 // Solo presentación: reciben lo que el motor ya tiene y devuelven las mismas acciones que antes.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { euro } from "@/lib/menu";
 import { OPCIONES_LIQUIDO } from "@/lib/cart";
@@ -48,6 +48,9 @@ export function Foto({
  * Animación del ingrediente (M1, aprobada): se reproduce una vez al aparecer en pantalla y se queda en el
  * dibujo terminado; vuelve a reproducirse al elegirla. Con «reducir movimiento», solo el póster.
  */
+/** Segundos finales de cada animación que son el fundido de salida (medido en las de T-007: ~0,45 s de 2,92 s). */
+const CORTE_FUNDIDO_S = 0.6;
+
 export function AnimacionIngrediente({
   id,
   color,
@@ -82,6 +85,27 @@ function Animacion({
   const ref = useRef<HTMLVideoElement>(null);
   const [fallo, setFallo] = useState(false);
   const [quieto] = useState(() => sinMovimiento());
+  // Las animaciones de Comunicación terminan con un fundido (pensadas para repetirse en bucle). Se cortan antes
+  // del fundido y queda el póster, que es el ingrediente terminado: así se queda siempre visible.
+  const [hecho, setHecho] = useState(false);
+  const vigilar = useCallback(() => {
+    const v = ref.current;
+    if (!v) return;
+    const mirar = () => {
+      if (v.paused || v.ended) return;
+      // Mientras no se conoce la duración (aún cargando), se sigue mirando.
+      if (
+        Number.isFinite(v.duration) &&
+        v.currentTime >= Math.max(0, v.duration - CORTE_FUNDIDO_S)
+      ) {
+        v.pause();
+        setHecho(true);
+        return;
+      }
+      requestAnimationFrame(mirar);
+    };
+    requestAnimationFrame(mirar);
+  }, []);
   // Una vez al entrar en pantalla; al acabar se queda en el último fotograma (el trazo terminado).
   useEffect(() => {
     const v = ref.current;
@@ -103,6 +127,7 @@ function Animacion({
   useEffect(() => {
     const v = ref.current;
     if (!v || quieto || !elegido) return;
+    setHecho(false);
     v.currentTime = 0;
     void v.play().catch(() => undefined);
   }, [elegido, quieto]);
@@ -119,17 +144,30 @@ function Animacion({
       <Foto src={medios.poster(id)} alt="" color={color} className={`object-cover ${className}`} />
     );
   return (
-    <video
-      ref={ref}
-      src={medios.animacion(id)}
-      poster={medios.poster(id)}
-      muted
-      playsInline
-      preload="none"
-      aria-hidden="true"
-      onError={() => setFallo(true)}
-      className={`object-cover ${className}`}
-    />
+    <>
+      <video
+        ref={ref}
+        src={medios.animacion(id)}
+        poster={medios.poster(id)}
+        muted
+        playsInline
+        preload="none"
+        aria-hidden="true"
+        onError={() => setFallo(true)}
+        onPlay={vigilar}
+        onEnded={() => setHecho(true)}
+        className={`object-cover ${className}`}
+      />
+      {hecho && (
+        <img
+          src={medios.poster(id)}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+    </>
   );
 }
 
